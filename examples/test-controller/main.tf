@@ -97,3 +97,9 @@ resource "omada_port_forward" "https" {
   protocol      = "tcp"
   wan_port_ids  = [var.wan_port_id]
 }
+
+resource "omada_rate_limit_profile" "guests" {
+  name                = "guests"
+  download_limit_kbps = 20480
+  upload_limit_kbps   = 5120
+}

@@ -108,6 +108,7 @@ func (p *omadaProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewIPGroupResource,
 		NewFirewallACLResource,
 		NewPortForwardResource,
+		NewRateLimitProfileResource,
 	}
 }
 

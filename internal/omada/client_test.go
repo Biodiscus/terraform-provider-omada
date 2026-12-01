@@ -246,3 +246,29 @@ func TestCreatePortForwardFindsTheIdByName(t *testing.T) {
 		t.Fatalf("id = %q, err = %v, want f1", id, err)
 	}
 }
+
+func TestCreateRateLimitProfileReturnsTheIdFromTheResponse(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["POST "+sitePath(rateLimitProfilesPath)] = func(*http.Request) (any, int) {
+		return map[string]string{"id": "r1"}, 0
+	}
+
+	id, err := client.CreateRateLimitProfile(context.Background(), RateLimitProfile{Name: "guests"})
+
+	if err != nil || id != "r1" {
+		t.Fatalf("id = %q, err = %v, want r1", id, err)
+	}
+}
+
+func TestListAllAcceptsABareArray(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(rateLimitProfilesPath)] = func(*http.Request) (any, int) {
+		return []RateLimitProfile{{ID: "r1", Name: "Default"}, {ID: "r2", Name: "guests"}}, 0
+	}
+
+	profile, err := client.GetRateLimitProfile(context.Background(), "r2")
+
+	if err != nil || profile.Name != "guests" {
+		t.Fatalf("profile = %+v, err = %v, want guests", profile, err)
+	}
+}

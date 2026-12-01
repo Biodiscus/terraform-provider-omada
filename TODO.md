@@ -3,8 +3,9 @@
 Steps left to manage the whole Omada setup from OpenTofu. Items marked **(you)** need the repo owner.
 
 Already built: `omada_network`, `omada_port_profile`, `omada_dhcp_reservation`, `omada_static_route`,
-`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`. Their write calls were checked by hand against the docker controller
-(`compose.yaml`). None has been through `tofu apply` yet.
+`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`, `omada_rate_limit_profile`. All but the last two had their write
+calls checked by hand against the docker controller (`compose.yaml`); those two were built from the controller's web UI code.
+None has been through `tofu apply` yet.
 
 ## 1. Check what's built
 
@@ -21,7 +22,7 @@ Already built: `omada_network`, `omada_port_profile`, `omada_dhcp_reservation`, 
 | --- | --- | --- |
 | Port forwards (8 on the live setup) | Built as `omada_port_forward`, from the controller's own web UI code. DMZ forwards are not covered | **(you)** The docker controller has no WAN port, so create is unverified. Try it on a spare forward, and check that `external_port` reads back as a string. |
 | Wi-Fi | WLAN group, SSIDs (5), RADIUS profiles (2) | None. SSID passphrases must be sensitive, and RADIUS secrets come back as `******`. |
-| Rate limits and time ranges | `omada_rate_limit_profile`, `omada_time_range` | None. SSIDs refer to the rate-limit profile, so do it with Wi-Fi. |
+| Rate limits and time ranges | `omada_rate_limit_profile` is built. `omada_time_range` is still missing: the API has day modes (every day, weekdays, weekend, custom) with minute ranges per day | **(you)** Rate limit delete is unverified. Time range needs a design for the day modes. |
 | VPN | L2TP server | Unverified. |
 | Switch ACLs (2, disabled) | Same endpoint as gateway ACLs with `type=1` | None expected. |
 | Site settings | Mesh, LEDs, device account and so on | Paths unverified. |
@@ -37,11 +38,10 @@ Already built: `omada_network`, `omada_port_profile`, `omada_dhcp_reservation`, 
 2. Faster DHCP reservation refresh. With 76 reservations a plan makes about 600 requests.
 3. Log in again when the session expires, and log out when done.
 4. Firewall rule reordering, so order doesn't depend on `depends_on` chains.
-5. Handle the third list shape (a bare array, which rate limits use).
-6. Go integration tests against the docker controller, gated by an environment variable, plus a script for its
+5. Go integration tests against the docker controller, gated by an environment variable, plus a script for its
    first-run setup (`anon/local/register`, then `anon/cmd/wizardConfigForLocal` with `orgName`, `region`, `timeZone`).
-7. A README, one example per resource and import instructions.
-8. Packaging: version set at build time, an install method (local mirror or `dev_overrides`), and a final decision on
+6. A README, one example per resource and import instructions.
+7. Packaging: version set at build time, an install method (local mirror or `dev_overrides`), and a final decision on
    the provider address and module path.
 
 ## 4. Move the live setup over

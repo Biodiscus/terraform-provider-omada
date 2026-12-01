@@ -194,6 +194,19 @@ type page[T any] struct {
 	Data      []T `json:"data"`
 }
 
+// UnmarshalJSON also accepts a bare array, which a few list calls (rate limits) return instead of a page.
+func (current *page[T]) UnmarshalJSON(raw []byte) error {
+	if bytes.HasPrefix(bytes.TrimSpace(raw), []byte("[")) {
+		if err := json.Unmarshal(raw, &current.Data); err != nil {
+			return err
+		}
+		current.TotalRows = len(current.Data)
+		return nil
+	}
+	type pageFields page[T]
+	return json.Unmarshal(raw, (*pageFields)(current))
+}
+
 // listAll reads every page, because some lists ignore the page size and return fewer rows than asked for.
 func listAll[T any](ctx context.Context, client *Client, endpoint string) ([]T, error) {
 	var all []T
