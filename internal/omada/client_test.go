@@ -232,3 +232,17 @@ func TestDeleteIPGroupAddressesTheGroupByTypeAndId(t *testing.T) {
 		t.Fatalf("delete: %v", err)
 	}
 }
+
+func TestCreatePortForwardFindsTheIdByName(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["POST "+sitePath(portForwardsPath)] = func(*http.Request) (any, int) { return nil, 0 }
+	controller.handlers["GET "+sitePath(portForwardsPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 1, "data": []PortForward{{ID: "f1", Name: "HTTP"}}}, 0
+	}
+
+	id, err := client.CreatePortForward(context.Background(), PortForward{Name: "HTTP"})
+
+	if err != nil || id != "f1" {
+		t.Fatalf("id = %q, err = %v, want f1", id, err)
+	}
+}

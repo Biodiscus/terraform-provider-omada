@@ -1,0 +1,57 @@
+# TODO
+
+Steps left to manage the whole Omada setup from OpenTofu. Items marked **(you)** need the repo owner.
+
+Already built: `omada_network`, `omada_port_profile`, `omada_dhcp_reservation`, `omada_static_route`,
+`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`. Their write calls were checked by hand against the docker controller
+(`compose.yaml`). None has been through `tofu apply` yet.
+
+## 1. Check what's built
+
+1. **(you)** Run `tofu apply`, then `tofu plan` (should show no changes), then `tofu destroy` on the test controller,
+   using `examples/test-controller/main.tf`.
+2. **(you)** Try an interface network on a spare network on the OC200. The docker controller can't create one, so those
+   fields come only from reading the live controller. Check that changing a DHCP range works.
+3. **(you)** Make a controller backup before the first real apply.
+4. **(you)** Create a dedicated admin account for OpenTofu. The `omada-viewer` account can't write.
+
+## 2. Remaining resources
+
+| Area | What's missing | Blocker |
+| --- | --- | --- |
+| Port forwards (8 on the live setup) | Built as `omada_port_forward`, from the controller's own web UI code. DMZ forwards are not covered | **(you)** The docker controller has no WAN port, so create is unverified. Try it on a spare forward, and check that `external_port` reads back as a string. |
+| Wi-Fi | WLAN group, SSIDs (5), RADIUS profiles (2) | None. SSID passphrases must be sensitive, and RADIUS secrets come back as `******`. |
+| Rate limits and time ranges | `omada_rate_limit_profile`, `omada_time_range` | None. SSIDs refer to the rate-limit profile, so do it with Wi-Fi. |
+| VPN | L2TP server | Unverified. |
+| Switch ACLs (2, disabled) | Same endpoint as gateway ACLs with `type=1` | None expected. |
+| Site settings | Mesh, LEDs, device account and so on | Paths unverified. |
+| Domain and MAC groups | Extra group types (7 and 2) | None. |
+| DHCP and network details | DHCP options, IGMP snooping, DHCP guard, PoE value 1 | Details unverified. |
+| Per-port and per-device settings | Port profile per switch port, AP radios, per-SSID overrides, device names | Needs a real adopted device to test. |
+| WAN settings (PPPoE) | Path unknown (`setting/wan/networks` returned a non-JSON body) | Needs investigation. |
+| mDNS | Profile and enabled flag | None. |
+
+## 3. Make the provider easier to use
+
+1. Data sources to look up networks, groups and port profiles by name, so ids aren't copied by hand.
+2. Faster DHCP reservation refresh. With 76 reservations a plan makes about 600 requests.
+3. Log in again when the session expires, and log out when done.
+4. Firewall rule reordering, so order doesn't depend on `depends_on` chains.
+5. Handle the third list shape (a bare array, which rate limits use).
+6. Go integration tests against the docker controller, gated by an environment variable, plus a script for its
+   first-run setup (`anon/local/register`, then `anon/cmd/wizardConfigForLocal` with `orgName`, `region`, `timeZone`).
+7. A README, one example per resource and import instructions.
+8. Packaging: version set at build time, an install method (local mirror or `dev_overrides`), and a final decision on
+   the provider address and module path.
+
+## 4. Move the live setup over
+
+1. **(you)** Write the config for what exists now and import each object.
+2. **(you)** Run `tofu plan` and fix every diff until it shows no changes.
+3. **(you)** Only then make real changes through OpenTofu.
+4. **(you)** Passphrases and RADIUS secrets will sit in the state file. Turn on OpenTofu's state encryption, and set
+   `~/.omada-viewer` to mode 600 (it is currently world-readable).
+
+## Suggested order
+
+Section 1, then data sources, Wi-Fi, port forwards, switch ACLs, VPN, and last the device and port settings.

@@ -80,3 +80,20 @@ resource "omada_firewall_acl" "deny_iot" {
 
   depends_on = [omada_firewall_acl.lan_to_iot]
 }
+
+variable "wan_port_id" {
+  type        = string
+  description = "Id of a WAN port. The docker controller has none, so port forwards need a real gateway."
+  default     = null
+}
+
+resource "omada_port_forward" "https" {
+  count = var.wan_port_id == null ? 0 : 1
+
+  name          = "HTTPS"
+  external_port = "443"
+  forward_ip    = "192.168.0.50"
+  forward_port  = "443"
+  protocol      = "tcp"
+  wan_port_ids  = [var.wan_port_id]
+}
