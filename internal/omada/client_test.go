@@ -1,0 +1,194 @@
+package omada
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+const (
+	testOmadacID = "controller1"
+	testSiteID   = "site1"
+	testToken    = "csrf-token"
+)
+
+type recordedRequest struct {
+	Method string
+	Path   string
+	Body   string
+	Token  string
+}
+
+// fakeController answers like an Omada controller: HTTP 200 with an errorCode envelope.
+type fakeController struct {
+	t        *testing.T
+	requests []recordedRequest
+	handlers map[string]func(request *http.Request) (result any, errorCode int)
+}
+
+func newFakeController(t *testing.T) (*fakeController, *Client) {
+	t.Helper()
+	controller := &fakeController{t: t, handlers: map[string]func(*http.Request) (any, int){}}
+	controller.handlers["GET /api/info"] = func(*http.Request) (any, int) {
+		return map[string]string{"omadacId": testOmadacID}, 0
+	}
+	controller.handlers["POST /"+testOmadacID+"/api/v2/login"] = func(*http.Request) (any, int) {
+		return map[string]string{"token": testToken}, 0
+	}
+	controller.handlers["GET /"+testOmadacID+"/api/v2/sites"] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 1, "data": []map[string]string{{"id": testSiteID, "name": "Home"}}}, 0
+	}
+
+	server := httptest.NewTLSServer(http.HandlerFunc(controller.serve))
+	t.Cleanup(server.Close)
+
+	client, err := NewClient(context.Background(), Config{
+		URL: server.URL, Username: "admin", Password: "secret", Site: "Home", InsecureSkipVerify: true,
+	})
+	if err != nil {
+		t.Fatalf("create client: %v", err)
+	}
+	return controller, client
+}
+
+func (controller *fakeController) serve(writer http.ResponseWriter, request *http.Request) {
+	body, _ := io.ReadAll(request.Body)
+	controller.requests = append(controller.requests, recordedRequest{
+		Method: request.Method, Path: request.URL.Path, Body: string(body), Token: request.Header.Get("Csrf-Token"),
+	})
+
+	handler, isKnown := controller.handlers[request.Method+" "+request.URL.Path]
+	if !isKnown {
+		controller.t.Errorf("unexpected request %s %s", request.Method, request.URL.Path)
+		handler = func(*http.Request) (any, int) { return nil, -1600 }
+	}
+	result, errorCode := handler(request)
+	json.NewEncoder(writer).Encode(map[string]any{"errorCode": errorCode, "msg": "message", "result": result})
+}
+
+func (controller *fakeController) lastRequest() recordedRequest {
+	return controller.requests[len(controller.requests)-1]
+}
+
+func sitePath(path string) string {
+	return fmt.Sprintf("/%s/api/v2/sites/%s/%s", testOmadacID, testSiteID, path)
+}
+
+func TestNewClientSendsTheCsrfTokenAfterLogin(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(networksPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 0, "data": []any{}}, 0
+	}
+
+	_, err := listAll[Network](context.Background(), client, client.siteURL(networksPath))
+
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if controller.lastRequest().Token != testToken {
+		t.Errorf("csrf token = %q, want %q", controller.lastRequest().Token, testToken)
+	}
+}
+
+func TestNewClientFailsWhenTheSiteDoesNotExist(t *testing.T) {
+	controller, _ := newFakeController(t)
+	server := httptest.NewTLSServer(http.HandlerFunc(controller.serve))
+	defer server.Close()
+
+	_, err := NewClient(context.Background(), Config{URL: server.URL, Site: "Missing", InsecureSkipVerify: true})
+
+	if err == nil || !strings.Contains(err.Error(), `site "Missing"`) {
+		t.Fatalf("error = %v, want a missing site error", err)
+	}
+}
+
+func TestSendTurnsANonZeroErrorCodeIntoAnError(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["DELETE "+sitePath(networksPath+"/n1")] = func(*http.Request) (any, int) { return nil, -33515 }
+
+	err := client.DeleteNetwork(context.Background(), "n1")
+
+	var apiError *APIError
+	if !errors.As(err, &apiError) || apiError.Code != -33515 {
+		t.Fatalf("error = %v, want an APIError with code -33515", err)
+	}
+}
+
+func TestListAllReadsEveryPage(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(dhcpReservationsPath)] = func(request *http.Request) (any, int) {
+		if request.URL.Query().Get("currentPage") == "1" {
+			return map[string]any{"totalRows": 3, "data": []DHCPReservation{{MAC: "A"}, {MAC: "B"}}}, 0
+		}
+		return map[string]any{"totalRows": 3, "data": []DHCPReservation{{MAC: "C"}}}, 0
+	}
+
+	reservations, err := listAll[DHCPReservation](context.Background(), client, client.siteURL(dhcpReservationsPath))
+
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(reservations) != 3 {
+		t.Errorf("got %d reservations, want 3", len(reservations))
+	}
+}
+
+func TestGetNetworkReturnsNotFoundForAnUnknownId(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(networksPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 0, "data": []any{}}, 0
+	}
+
+	_, err := client.GetNetwork(context.Background(), "missing")
+
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("error = %v, want ErrNotFound", err)
+	}
+}
+
+func TestUpdateNetworkKeepsSettingsTheProviderDoesNotManage(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(networksPath)] = func(*http.Request) (any, int) {
+		existing := map[string]any{
+			"id": "n1", "name": "Old", "vlan": 5, "portal": true,
+			"dhcpSettings": map[string]any{"enable": true, "leasetime": 120, "ipRangeStart": 3232235520},
+		}
+		return map[string]any{"totalRows": 1, "data": []any{existing}}, 0
+	}
+	controller.handlers["PATCH "+sitePath(networksPath+"/n1")] = func(*http.Request) (any, int) { return nil, 0 }
+	changed := Network{Name: "New", Purpose: "vlan", VLAN: 6, DHCP: &DHCPSettings{Enabled: true, LeaseMinutes: 60}}
+
+	err := client.UpdateNetwork(context.Background(), "n1", changed)
+
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	var sent map[string]any
+	if err := json.Unmarshal([]byte(controller.lastRequest().Body), &sent); err != nil {
+		t.Fatalf("decode sent body: %v", err)
+	}
+	dhcp := sent["dhcpSettings"].(map[string]any)
+	if sent["name"] != "New" || sent["portal"] != true || dhcp["leasetime"] != float64(60) || dhcp["ipRangeStart"] != float64(3232235520) {
+		t.Errorf("sent body = %v, want the changes merged into the existing record", sent)
+	}
+}
+
+func TestCreateStaticRouteFindsTheIdByName(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["POST "+sitePath(staticRoutesPath)] = func(*http.Request) (any, int) { return nil, 0 }
+	controller.handlers["GET "+sitePath(staticRoutesPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 1, "data": []StaticRoute{{ID: "r1", Name: "uplink"}}}, 0
+	}
+
+	id, err := client.CreateStaticRoute(context.Background(), StaticRoute{Name: "uplink"})
+
+	if err != nil || id != "r1" {
+		t.Fatalf("id = %q, err = %v, want r1", id, err)
+	}
+}

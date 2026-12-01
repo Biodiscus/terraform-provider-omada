@@ -1,0 +1,25 @@
+# Throwaway Omada controller for development and acceptance tests. Same version as the live OC200.
+# Start: docker compose up -d   Reset to a clean controller: docker compose down -v
+name: omada-test
+
+services:
+  omada:
+    image: mbentley/omada-controller:6.3.0.45
+    container_name: omada-test
+    restart: "no"
+    environment:
+      TZ: Europe/Amsterdam
+      MANAGE_HTTP_PORT: 8088
+      MANAGE_HTTPS_PORT: 8043
+      PORTAL_HTTP_PORT: 8088
+      PORTAL_HTTPS_PORT: 8843
+    ports:
+      - "127.0.0.1:18043:8043"
+      - "127.0.0.1:18088:8088"
+    volumes:
+      - omada-data:/opt/tplink/EAPController/data
+      - omada-logs:/opt/tplink/EAPController/logs
+
+volumes:
+  omada-data:
+  omada-logs:
