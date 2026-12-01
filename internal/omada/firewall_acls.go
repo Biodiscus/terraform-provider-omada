@@ -8,7 +8,8 @@ import (
 
 const (
 	firewallACLsPath = "setting/firewall/acls"
-	gatewayACLType   = 0
+	GatewayACLType   = 0
+	SwitchACLType    = 1
 
 	NetworkEndpointType = 0
 	IPGroupEndpointType = 1
@@ -30,12 +31,11 @@ type FirewallACL struct {
 
 // CreateFirewallACL returns the new id by looking the rule up by name, because the create call does not return one.
 func (client *Client) CreateFirewallACL(ctx context.Context, acl FirewallACL) (string, error) {
-	acl.Type = gatewayACLType
 	if err := client.send(ctx, http.MethodPost, client.siteURL(firewallACLsPath), acl, nil); err != nil {
 		return "", fmt.Errorf("create firewall rule %q: %w", acl.Name, err)
 	}
 
-	created, err := client.findObject(ctx, client.firewallACLsURL(), "name", acl.Name)
+	created, err := client.findObject(ctx, client.firewallACLsURL(acl.Type), "name", acl.Name)
 	if err != nil {
 		return "", fmt.Errorf("find created firewall rule: %w", err)
 	}
@@ -46,9 +46,9 @@ func (client *Client) CreateFirewallACL(ctx context.Context, acl FirewallACL) (s
 	return createdACL.ID, nil
 }
 
-func (client *Client) GetFirewallACL(ctx context.Context, id string) (FirewallACL, error) {
+func (client *Client) GetFirewallACL(ctx context.Context, aclType int64, id string) (FirewallACL, error) {
 	var acl FirewallACL
-	current, err := client.findObject(ctx, client.firewallACLsURL(), "id", id)
+	current, err := client.findObject(ctx, client.firewallACLsURL(aclType), "id", id)
 	if err != nil {
 		return acl, fmt.Errorf("read firewall rule: %w", err)
 	}
@@ -56,8 +56,7 @@ func (client *Client) GetFirewallACL(ctx context.Context, id string) (FirewallAC
 }
 
 func (client *Client) UpdateFirewallACL(ctx context.Context, id string, acl FirewallACL) error {
-	acl.Type = gatewayACLType
-	current, err := client.findObject(ctx, client.firewallACLsURL(), "id", id)
+	current, err := client.findObject(ctx, client.firewallACLsURL(acl.Type), "id", id)
 	if err != nil {
 		return fmt.Errorf("read firewall rule before update: %w", err)
 	}
@@ -79,6 +78,6 @@ func (client *Client) DeleteFirewallACL(ctx context.Context, id string) error {
 }
 
 // The list call needs the rule type, unlike the calls that change a single rule.
-func (client *Client) firewallACLsURL() string {
-	return fmt.Sprintf("%s?type=%d", client.siteURL(firewallACLsPath), gatewayACLType)
+func (client *Client) firewallACLsURL(aclType int64) string {
+	return fmt.Sprintf("%s?type=%d", client.siteURL(firewallACLsPath), aclType)
 }

@@ -201,7 +201,7 @@ func TestListAllKeepsQueryParametersOfTheEndpoint(t *testing.T) {
 		return map[string]any{"totalRows": 0, "data": []any{}}, 0
 	}
 
-	_, err := client.GetFirewallACL(context.Background(), "missing")
+	_, err := client.GetFirewallACL(context.Background(), GatewayACLType, "missing")
 
 	if !errors.Is(err, ErrNotFound) || gotType != "0" {
 		t.Fatalf("err = %v, type = %q, want not found with type=0", err, gotType)
@@ -270,5 +270,20 @@ func TestListAllAcceptsABareArray(t *testing.T) {
 
 	if err != nil || profile.Name != "guests" {
 		t.Fatalf("profile = %+v, err = %v, want guests", profile, err)
+	}
+}
+
+func TestGetFirewallACLListsRulesOfTheRequestedType(t *testing.T) {
+	controller, client := newFakeController(t)
+	var gotType string
+	controller.handlers["GET "+sitePath(firewallACLsPath)] = func(request *http.Request) (any, int) {
+		gotType = request.URL.Query().Get("type")
+		return map[string]any{"totalRows": 1, "data": []FirewallACL{{ID: "a1", Name: "AZ1 to AZ2"}}}, 0
+	}
+
+	acl, err := client.GetFirewallACL(context.Background(), SwitchACLType, "a1")
+
+	if err != nil || acl.Name != "AZ1 to AZ2" || gotType != "1" {
+		t.Fatalf("acl = %+v, err = %v, type = %q, want the switch rule with type=1", acl, err, gotType)
 	}
 }

@@ -103,3 +103,13 @@ resource "omada_rate_limit_profile" "guests" {
   download_limit_kbps = 20480
   upload_limit_kbps   = 5120
 }
+
+resource "omada_switch_acl" "default_to_iot" {
+  name             = "Default to IOT"
+  enabled          = false
+  policy           = "allow"
+  source_type      = "network"
+  source_ids       = [var.default_network_id]
+  destination_type = "network"
+  destination_ids  = [omada_network.iot.id]
+}

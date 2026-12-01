@@ -29,13 +29,16 @@ const (
 
 type firewallACLAPI interface {
 	CreateFirewallACL(ctx context.Context, acl omada.FirewallACL) (string, error)
-	GetFirewallACL(ctx context.Context, id string) (omada.FirewallACL, error)
+	GetFirewallACL(ctx context.Context, aclType int64, id string) (omada.FirewallACL, error)
 	UpdateFirewallACL(ctx context.Context, id string, acl omada.FirewallACL) error
 	DeleteFirewallACL(ctx context.Context, id string) error
 }
 
 type firewallACLResource struct {
-	api firewallACLAPI
+	api         firewallACLAPI
+	aclType     int64
+	nameSuffix  string
+	description string
 }
 
 type firewallACLModel struct {
@@ -52,18 +55,32 @@ type firewallACLModel struct {
 }
 
 func NewFirewallACLResource() resource.Resource {
-	return &firewallACLResource{}
+	return &firewallACLResource{
+		aclType:    omada.GatewayACLType,
+		nameSuffix: "_firewall_acl",
+		description: "A gateway firewall rule for traffic from the LAN to the WAN. The controller evaluates rules in order, " +
+			"and a new rule goes to the end of the list. Chain rules with depends_on to get a fixed order. " +
+			"The controller only accepts \"ip_group\" as destination_type for these rules.",
+	}
+}
+
+func NewSwitchACLResource() resource.Resource {
+	return &firewallACLResource{
+		aclType:    omada.SwitchACLType,
+		nameSuffix: "_switch_acl",
+		description: "A switch ACL rule. The controller evaluates rules in order, and a new rule goes to the end of the list. " +
+			"Chain rules with depends_on to get a fixed order.",
+	}
 }
 
 func (r *firewallACLResource) Metadata(_ context.Context, request resource.MetadataRequest, response *resource.MetadataResponse) {
-	response.TypeName = request.ProviderTypeName + "_firewall_acl"
+	response.TypeName = request.ProviderTypeName + r.nameSuffix
 }
 
 func (r *firewallACLResource) Schema(_ context.Context, _ resource.SchemaRequest, response *resource.SchemaResponse) {
 	endpointTypes := "\"" + networkEndpointName + "\" or \"" + ipGroupEndpointName + "\""
 	response.Schema = schema.Schema{
-		Description: "A gateway firewall rule for traffic from the LAN to the WAN. The controller evaluates rules in order, " +
-			"and a new rule goes to the end of the list. Chain rules with depends_on to get a fixed order.",
+		Description: r.description,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -81,7 +98,7 @@ func (r *firewallACLResource) Schema(_ context.Context, _ resource.SchemaRequest
 			},
 			"source_type":      schema.StringAttribute{Required: true, Description: "Either " + endpointTypes + "."},
 			"source_ids":       schema.SetAttribute{Required: true, ElementType: types.StringType},
-			"destination_type": schema.StringAttribute{Required: true, Description: "Either " + endpointTypes + ". The controller only accepts \"ip_group\" for LAN to WAN rules."},
+			"destination_type": schema.StringAttribute{Required: true, Description: "Either " + endpointTypes + "."},
 			"destination_ids":  schema.SetAttribute{Required: true, ElementType: types.StringType},
 			"position":         schema.Int64Attribute{Computed: true, Description: "Place of the rule in the evaluation order, starting at 1."},
 		},
@@ -98,6 +115,7 @@ func (r *firewallACLResource) Create(ctx context.Context, request resource.Creat
 	var plan firewallACLModel
 	response.Diagnostics.Append(request.Plan.Get(ctx, &plan)...)
 	acl := aclFromModel(ctx, plan, &response.Diagnostics)
+	acl.Type = r.aclType
 	if response.Diagnostics.HasError() {
 		return
 	}
@@ -117,7 +135,7 @@ func (r *firewallACLResource) Read(ctx context.Context, request resource.ReadReq
 		return
 	}
 
-	acl, err := r.api.GetFirewallACL(ctx, state.ID.ValueString())
+	acl, err := r.api.GetFirewallACL(ctx, r.aclType, state.ID.ValueString())
 	if isNotFound(err) {
 		response.State.RemoveResource(ctx)
 		return
@@ -134,6 +152,7 @@ func (r *firewallACLResource) Update(ctx context.Context, request resource.Updat
 	response.Diagnostics.Append(request.Plan.Get(ctx, &plan)...)
 	response.Diagnostics.Append(request.State.Get(ctx, &state)...)
 	acl := aclFromModel(ctx, plan, &response.Diagnostics)
+	acl.Type = r.aclType
 	if response.Diagnostics.HasError() {
 		return
 	}
@@ -162,7 +181,7 @@ func (r *firewallACLResource) ImportState(ctx context.Context, request resource.
 
 // saveACL stores what the controller reports, so the position it assigned becomes known.
 func (r *firewallACLResource) saveACL(ctx context.Context, id string, state resourceState, diagnostics *diag.Diagnostics) {
-	acl, err := r.api.GetFirewallACL(ctx, id)
+	acl, err := r.api.GetFirewallACL(ctx, r.aclType, id)
 	if err != nil {
 		diagnostics.AddError("Cannot read firewall rule after saving it", err.Error())
 		return

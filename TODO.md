@@ -3,8 +3,8 @@
 Steps left to manage the whole Omada setup from OpenTofu. Items marked **(you)** need the repo owner.
 
 Already built: `omada_network`, `omada_port_profile`, `omada_dhcp_reservation`, `omada_static_route`,
-`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`, `omada_rate_limit_profile`. All but the last two had their write
-calls checked by hand against the docker controller (`compose.yaml`); those two were built from the controller's web UI code.
+`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`, `omada_rate_limit_profile`, `omada_switch_acl`. All but the last three had their write
+calls checked by hand against the docker controller (`compose.yaml`); those three were built from the controller's web UI code.
 None has been through `tofu apply` yet.
 
 ## 1. Check what's built
@@ -24,7 +24,7 @@ None has been through `tofu apply` yet.
 | Wi-Fi | WLAN group, SSIDs (5), RADIUS profiles (2) | None. SSID passphrases must be sensitive, and RADIUS secrets come back as `******`. |
 | Rate limits and time ranges | `omada_rate_limit_profile` is built. `omada_time_range` is still missing: the API has day modes (every day, weekdays, weekend, custom) with minute ranges per day | **(you)** Rate limit delete is unverified. Time range needs a design for the day modes. |
 | VPN | L2TP server | Unverified. |
-| Switch ACLs (2, disabled) | Same endpoint as gateway ACLs with `type=1` | None expected. |
+| Switch ACLs (2, disabled) | Built as `omada_switch_acl`, sharing the firewall ACL code with `type=1`. MAC groups and per-switch binding are not covered | **(you)** Create is unverified. Try it on a spare rule. |
 | Site settings | Mesh, LEDs, device account and so on | Paths unverified. |
 | Domain and MAC groups | Extra group types (7 and 2) | None. |
 | DHCP and network details | DHCP options, IGMP snooping, DHCP guard, PoE value 1 | Details unverified. |
