@@ -141,3 +141,24 @@ resource "omada_ssid" "office" {
   security          = "wpa_enterprise"
   radius_profile_id = omada_radius_profile.office.id
 }
+
+data "omada_network" "default" {
+  name = "Default"
+}
+
+data "omada_wlan_group" "default" {
+  name = "Default"
+}
+
+resource "omada_ssid" "from_names" {
+  wlan_group_id = data.omada_wlan_group.default.id
+  name          = "Found by name"
+  bands         = ["5ghz"]
+  security      = "wpa_personal"
+  passphrase    = "replace-with-a-real-passphrase"
+  vlan_id       = 420
+}
+
+output "default_network_id" {
+  value = data.omada_network.default.id
+}

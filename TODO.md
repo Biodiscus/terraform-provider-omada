@@ -36,14 +36,13 @@ None has been through `tofu apply` yet.
 
 ## 3. Make the provider easier to use
 
-1. Data sources to look up networks, groups and port profiles by name, so ids aren't copied by hand.
-2. Faster DHCP reservation refresh. With 76 reservations a plan makes about 600 requests.
-3. Log in again when the session expires, and log out when done.
-4. Firewall rule reordering, so order doesn't depend on `depends_on` chains.
-5. Go integration tests against the docker controller, gated by an environment variable, plus a script for its
+1. Faster DHCP reservation refresh. With 76 reservations a plan makes about 600 requests.
+2. Log in again when the session expires, and log out when done.
+3. Firewall rule reordering, so order doesn't depend on `depends_on` chains.
+4. Go integration tests against the docker controller, gated by an environment variable, plus a script for its
    first-run setup (`anon/local/register`, then `anon/cmd/wizardConfigForLocal` with `orgName`, `region`, `timeZone`).
-6. A README, one example per resource and import instructions.
-7. Packaging: version set at build time, an install method (local mirror or `dev_overrides`), and a final decision on
+5. A README, one example per resource and import instructions.
+6. Packaging: version set at build time, an install method (local mirror or `dev_overrides`), and a final decision on
    the provider address and module path.
 
 ## 4. Move the live setup over
@@ -56,4 +55,4 @@ None has been through `tofu apply` yet.
 
 ## Suggested order
 
-Section 1, then data sources, Wi-Fi, port forwards, switch ACLs, VPN, and last the device and port settings.
+Section 1, then port forwards, VPN, and last the device and port settings.

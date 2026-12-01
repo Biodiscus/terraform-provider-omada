@@ -97,6 +97,7 @@ func (p *omadaProvider) Configure(ctx context.Context, request provider.Configur
 		return
 	}
 	response.ResourceData = client
+	response.DataSourceData = client
 }
 
 func (p *omadaProvider) Resources(_ context.Context) []func() resource.Resource {
@@ -117,7 +118,14 @@ func (p *omadaProvider) Resources(_ context.Context) []func() resource.Resource 
 }
 
 func (p *omadaProvider) DataSources(_ context.Context) []func() datasource.DataSource {
-	return nil
+	return []func() datasource.DataSource{
+		NewNetworkDataSource,
+		NewPortProfileDataSource,
+		NewIPGroupDataSource,
+		NewWLANGroupDataSource,
+		NewRateLimitProfileDataSource,
+		NewRadiusProfileDataSource,
+	}
 }
 
 func valueOrEnvironment(value types.String, environmentVariable string) string {

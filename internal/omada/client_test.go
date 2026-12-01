@@ -378,3 +378,56 @@ func TestCreateFirewallACLBindsASwitchRuleToAllSwitches(t *testing.T) {
 		t.Fatalf("err = %v, body = %s, want bindingType 0", err, postBody)
 	}
 }
+
+func TestFindNetworkIDReturnsTheIdOfTheNamedNetwork(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(networksPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 2, "data": []Network{{ID: "n1", Name: "Default"}, {ID: "n2", Name: "IOT"}}}, 0
+	}
+
+	id, err := client.FindNetworkID(context.Background(), "IOT")
+
+	if err != nil || id != "n2" {
+		t.Fatalf("id = %q, err = %v, want n2", id, err)
+	}
+}
+
+func TestFindNetworkIDReturnsNotFoundForAnUnknownName(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(networksPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 0, "data": []Network{}}, 0
+	}
+
+	_, err := client.FindNetworkID(context.Background(), "missing")
+
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v, want not found", err)
+	}
+}
+
+func TestFindRadiusProfileIDReadsTheBareArrayWithItsOwnIdKey(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(radiusProfilesPath)] = func(*http.Request) (any, int) {
+		return []any{map[string]any{"radiusProfileId": "r1", "name": "office"}}, 0
+	}
+
+	id, err := client.FindRadiusProfileID(context.Background(), "office")
+
+	if err != nil || id != "r1" {
+		t.Fatalf("id = %q, err = %v, want r1", id, err)
+	}
+}
+
+func TestFindIPGroupIDIgnoresGroupsOfOtherKinds(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(groupsPath)] = func(*http.Request) (any, int) {
+		const macGroupType = 2
+		return map[string]any{"totalRows": 2, "data": []IPGroup{{ID: "mac", Name: "office", Type: macGroupType}, {ID: "ip", Name: "office", Type: IPGroupType}}}, 0
+	}
+
+	id, err := client.FindIPGroupID(context.Background(), "office")
+
+	if err != nil || id != "ip" {
+		t.Fatalf("id = %q, err = %v, want the IP group", id, err)
+	}
+}
