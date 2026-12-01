@@ -18,7 +18,7 @@ Add this to `~/.tofurc` (OpenTofu) or `~/.terraformrc` (Terraform), using the fo
 ```hcl
 provider_installation {
   dev_overrides {
-    "registry.terraform.io/biodiscus/omada" = "/path/to/terraform-omada-provider"
+    "tf-registry.internal.tarwelaan.nl/biodiscus/omada" = "/path/to/terraform-omada-provider"
   }
   direct {}
 }
@@ -30,7 +30,7 @@ provider_installation {
 terraform {
   required_providers {
     omada = {
-      source = "registry.terraform.io/biodiscus/omada"
+      source = "tf-registry.internal.tarwelaan.nl/biodiscus/omada"
     }
   }
 }

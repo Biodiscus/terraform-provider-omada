@@ -11,7 +11,7 @@ import (
 	"glitter.internal.tarwelaan.nl/biodiscus/terraform-omada-provider/internal/provider"
 )
 
-const providerAddress = "registry.terraform.io/biodiscus/omada"
+const providerAddress = "tf-registry.internal.tarwelaan.nl/biodiscus/omada"
 
 func main() {
 	var isDebugMode bool
