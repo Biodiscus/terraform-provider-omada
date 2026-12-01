@@ -12,6 +12,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -23,6 +24,9 @@ const (
 
 // ErrNotFound is returned when an object no longer exists on the controller.
 var ErrNotFound = errors.New("not found on the Omada controller")
+
+// errSessionExpired is what the controller's redirect to its login page turns into.
+var errSessionExpired = errors.New("the controller session has expired")
 
 type APIError struct {
 	Code    int
@@ -46,7 +50,28 @@ type Client struct {
 	baseURL    string
 	omadacID   string
 	siteID     string
-	csrfToken  string
+	username   string
+	password   string
+	csrfToken  sessionToken
+	renewal    sync.Mutex
+}
+
+// sessionToken can be read while another operation renews the session.
+type sessionToken struct {
+	mutex sync.Mutex
+	value string
+}
+
+func (token *sessionToken) get() string {
+	token.mutex.Lock()
+	defer token.mutex.Unlock()
+	return token.value
+}
+
+func (token *sessionToken) set(value string) {
+	token.mutex.Lock()
+	defer token.mutex.Unlock()
+	token.value = value
 }
 
 type envelope struct {
@@ -76,14 +101,16 @@ func NewClient(ctx context.Context, config Config) (*Client, error) {
 
 	transport := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: config.InsecureSkipVerify}}
 	client := &Client{
-		httpClient: &http.Client{Jar: cookies, Transport: transport, Timeout: requestTimeout},
+		httpClient: &http.Client{Jar: cookies, Transport: transport, Timeout: requestTimeout, CheckRedirect: doNotFollowRedirects},
 		baseURL:    strings.TrimRight(config.URL, "/"),
+		username:   config.Username,
+		password:   config.Password,
 	}
 
 	if err := client.loadControllerInfo(ctx); err != nil {
 		return nil, err
 	}
-	if err := client.login(ctx, config.Username, config.Password); err != nil {
+	if err := client.login(ctx); err != nil {
 		return nil, err
 	}
 	if err := client.selectSite(ctx, config.Site); err != nil {
@@ -101,15 +128,25 @@ func (client *Client) loadControllerInfo(ctx context.Context) error {
 	return nil
 }
 
-func (client *Client) login(ctx context.Context, username string, password string) error {
-	credentials := map[string]string{"username": username, "password": password}
+func (client *Client) login(ctx context.Context) error {
+	credentials := map[string]string{"username": client.username, "password": client.password}
 
 	var result loginResult
-	if err := client.send(ctx, http.MethodPost, client.apiURL("login"), credentials, &result); err != nil {
+	if err := client.sendOnce(ctx, http.MethodPost, client.apiURL("login"), credentials, &result); err != nil {
 		return fmt.Errorf("log in: %w", err)
 	}
-	client.csrfToken = result.Token
+	client.csrfToken.set(result.Token)
 	return nil
+}
+
+// renewSession logs in again, unless another operation already did since expiredToken was issued.
+func (client *Client) renewSession(ctx context.Context, expiredToken string) error {
+	client.renewal.Lock()
+	defer client.renewal.Unlock()
+	if client.csrfToken.get() != expiredToken {
+		return nil
+	}
+	return client.login(ctx)
 }
 
 func (client *Client) selectSite(ctx context.Context, siteName string) error {
@@ -134,8 +171,21 @@ func (client *Client) siteURL(path string) string {
 	return client.apiURL("sites/" + client.siteID + "/" + path)
 }
 
-// send decodes the envelope. The controller reports failures as HTTP 200 with a non-zero errorCode.
+// send repeats a request once after logging in again when the session has expired.
 func (client *Client) send(ctx context.Context, method string, requestURL string, body any, result any) error {
+	expiredToken := client.csrfToken.get()
+	err := client.sendOnce(ctx, method, requestURL, body, result)
+	if !errors.Is(err, errSessionExpired) {
+		return err
+	}
+	if err := client.renewSession(ctx, expiredToken); err != nil {
+		return fmt.Errorf("renew the expired session: %w", err)
+	}
+	return client.sendOnce(ctx, method, requestURL, body, result)
+}
+
+// sendOnce decodes the envelope. The controller reports failures as HTTP 200 with a non-zero errorCode.
+func (client *Client) sendOnce(ctx context.Context, method string, requestURL string, body any, result any) error {
 	response, err := client.doRequest(ctx, method, requestURL, body)
 	if err != nil {
 		return err
@@ -165,8 +215,8 @@ func (client *Client) doRequest(ctx context.Context, method string, requestURL s
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	if client.csrfToken != "" {
-		request.Header.Set("Csrf-Token", client.csrfToken)
+	if token := client.csrfToken.get(); token != "" {
+		request.Header.Set("Csrf-Token", token)
 	}
 
 	response, err := client.httpClient.Do(request)
@@ -175,7 +225,19 @@ func (client *Client) doRequest(ctx context.Context, method string, requestURL s
 	}
 	defer response.Body.Close()
 
+	if isRedirect(response.StatusCode) {
+		return nil, errSessionExpired
+	}
 	return io.ReadAll(response.Body)
+}
+
+// The controller sends a client without a valid session to its login page.
+func isRedirect(statusCode int) bool {
+	return statusCode >= http.StatusMultipleChoices && statusCode < http.StatusBadRequest
+}
+
+func doNotFollowRedirects(*http.Request, []*http.Request) error {
+	return http.ErrUseLastResponse
 }
 
 func encodeBody(body any) (io.Reader, error) {

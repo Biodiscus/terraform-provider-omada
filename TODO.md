@@ -37,7 +37,8 @@ None has been through `tofu apply` yet.
 ## 3. Make the provider easier to use
 
 1. Faster DHCP reservation refresh. With 76 reservations a plan makes about 600 requests.
-2. Log in again when the session expires, and log out when done.
+2. Log out when done. The provider framework has no shutdown hook, so each run leaves its session to expire on the
+   controller. Check whether the controller limits open sessions per account.
 3. Firewall rule reordering, so order doesn't depend on `depends_on` chains.
 4. A script for the docker controller's first-run setup (`anon/local/register`, then `anon/cmd/wizardConfigForLocal`
    with `orgName`, `region`, `timeZone`), and integration tests for the resources the suite does not cover yet (port

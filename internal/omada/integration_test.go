@@ -3,6 +3,7 @@ package omada
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"testing"
 )
@@ -215,5 +216,17 @@ func TestIntegrationLookupsFindObjectsByName(t *testing.T) {
 	}
 	if _, err := client.FindNetworkID(ctx, "no-such-network"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("err = %v, want not found for a network that does not exist", err)
+	}
+}
+
+func TestIntegrationClientLogsInAgainAfterTheSessionEnds(t *testing.T) {
+	client := newIntegrationClient(t)
+	ctx := context.Background()
+	requireNoError(t, client.send(ctx, http.MethodPost, client.apiURL("logout"), nil, nil))
+
+	_, err := client.FindNetworkID(ctx, defaultNetworkName)
+
+	if err != nil {
+		t.Errorf("find the default network after the session ended: %v", err)
 	}
 }

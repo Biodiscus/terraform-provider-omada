@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -27,9 +29,12 @@ type recordedRequest struct {
 
 // fakeController answers like an Omada controller: HTTP 200 with an errorCode envelope.
 type fakeController struct {
-	t        *testing.T
-	requests []recordedRequest
-	handlers map[string]func(request *http.Request) (result any, errorCode int)
+	t                *testing.T
+	requests         []recordedRequest
+	handlers         map[string]func(request *http.Request) (result any, errorCode int)
+	isSessionExpired atomic.Bool
+	loginCount       atomic.Int64
+	requestsLock     sync.Mutex
 }
 
 func newFakeController(t *testing.T) (*fakeController, *Client) {
@@ -39,7 +44,8 @@ func newFakeController(t *testing.T) (*fakeController, *Client) {
 		return map[string]string{"omadacId": testOmadacID}, 0
 	}
 	controller.handlers["POST /"+testOmadacID+"/api/v2/login"] = func(*http.Request) (any, int) {
-		return map[string]string{"token": testToken}, 0
+		controller.isSessionExpired.Store(false)
+		return map[string]string{"token": controller.nextToken()}, 0
 	}
 	controller.handlers["GET /"+testOmadacID+"/api/v2/sites"] = func(*http.Request) (any, int) {
 		return map[string]any{"totalRows": 1, "data": []map[string]string{{"id": testSiteID, "name": "Home"}}}, 0
@@ -59,9 +65,16 @@ func newFakeController(t *testing.T) (*fakeController, *Client) {
 
 func (controller *fakeController) serve(writer http.ResponseWriter, request *http.Request) {
 	body, _ := io.ReadAll(request.Body)
+	controller.requestsLock.Lock()
 	controller.requests = append(controller.requests, recordedRequest{
 		Method: request.Method, Path: request.URL.Path, Body: string(body), Token: request.Header.Get("Csrf-Token"),
 	})
+	controller.requestsLock.Unlock()
+
+	if controller.isSessionExpired.Load() && !strings.HasSuffix(request.URL.Path, "/login") {
+		http.Redirect(writer, request, "/login", http.StatusFound)
+		return
+	}
 
 	handler, isKnown := controller.handlers[request.Method+" "+request.URL.Path]
 	if !isKnown {
@@ -445,5 +458,65 @@ func TestUpdateNetworkDropsAnEmptyDHCPGuard(t *testing.T) {
 	sentBody := controller.lastRequest().Body
 	if err != nil || strings.Contains(sentBody, "dhcpGuard") {
 		t.Fatalf("err = %v, body = %s, want no dhcpGuard", err, sentBody)
+	}
+}
+
+// The first login gets testToken. Later ones get a new token, like a real controller issues.
+func (controller *fakeController) nextToken() string {
+	loginNumber := controller.loginCount.Add(1)
+	if loginNumber == 1 {
+		return testToken
+	}
+	return fmt.Sprintf("%s-%d", testToken, loginNumber)
+}
+
+func (controller *fakeController) countRequests(method string, pathSuffix string) int {
+	controller.requestsLock.Lock()
+	defer controller.requestsLock.Unlock()
+	count := 0
+	for _, request := range controller.requests {
+		if request.Method == method && strings.HasSuffix(request.Path, pathSuffix) {
+			count++
+		}
+	}
+	return count
+}
+
+func TestRequestAfterTheSessionExpiredLogsInAgainAndSucceeds(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(networksPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 1, "data": []Network{{ID: "n1", Name: "Default"}}}, 0
+	}
+	controller.isSessionExpired.Store(true)
+
+	network, err := client.GetNetwork(context.Background(), "n1")
+
+	if err != nil || network.Name != "Default" || controller.countRequests("POST", "/login") != 2 {
+		t.Fatalf("network = %+v, err = %v, logins = %d, want the network after exactly one new login",
+			network, err, controller.countRequests("POST", "/login"))
+	}
+}
+
+func TestParallelRequestsAfterTheSessionExpiredShareOneNewLogin(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(networksPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 1, "data": []Network{{ID: "n1", Name: "Default"}}}, 0
+	}
+	controller.isSessionExpired.Store(true)
+
+	var waitForRequests sync.WaitGroup
+	for range 8 {
+		waitForRequests.Add(1)
+		go func() {
+			defer waitForRequests.Done()
+			if _, err := client.GetNetwork(context.Background(), "n1"); err != nil {
+				t.Errorf("read network: %v", err)
+			}
+		}()
+	}
+	waitForRequests.Wait()
+
+	if logins := controller.countRequests("POST", "/login"); logins != 2 {
+		t.Errorf("logins = %d, want 2: the first one and a single new one", logins)
 	}
 }
