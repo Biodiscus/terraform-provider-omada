@@ -7,9 +7,10 @@ import (
 )
 
 const (
-	firewallACLsPath = "setting/firewall/acls"
-	GatewayACLType   = 0
-	SwitchACLType    = 1
+	firewallACLsPath   = "setting/firewall/acls"
+	GatewayACLType     = 0
+	SwitchACLType      = 1
+	allSwitchesBinding = 0
 
 	NetworkEndpointType = 0
 	IPGroupEndpointType = 1
@@ -31,7 +32,11 @@ type FirewallACL struct {
 
 // CreateFirewallACL returns the new id by looking the rule up by name, because the create call does not return one.
 func (client *Client) CreateFirewallACL(ctx context.Context, acl FirewallACL) (string, error) {
-	if err := client.send(ctx, http.MethodPost, client.siteURL(firewallACLsPath), acl, nil); err != nil {
+	body, err := overlay(newACLDefaults(acl.Type), acl)
+	if err != nil {
+		return "", err
+	}
+	if err := client.send(ctx, http.MethodPost, client.siteURL(firewallACLsPath), body, nil); err != nil {
 		return "", fmt.Errorf("create firewall rule %q: %w", acl.Name, err)
 	}
 
@@ -44,6 +49,14 @@ func (client *Client) CreateFirewallACL(ctx context.Context, acl FirewallACL) (s
 		return "", err
 	}
 	return createdACL.ID, nil
+}
+
+// The controller refuses a switch rule that does not say which switches it applies to.
+func newACLDefaults(aclType int64) object {
+	if aclType == SwitchACLType {
+		return object{"bindingType": allSwitchesBinding}
+	}
+	return object{}
 }
 
 func (client *Client) GetFirewallACL(ctx context.Context, aclType int64, id string) (FirewallACL, error) {

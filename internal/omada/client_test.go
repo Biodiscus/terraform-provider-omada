@@ -358,3 +358,23 @@ func TestCreateRadiusProfileSendsTheAuthenticationServer(t *testing.T) {
 		t.Fatalf("id = %q, err = %v, body = %s, want r1 with the server", id, err, sentBody)
 	}
 }
+
+func TestCreateFirewallACLBindsASwitchRuleToAllSwitches(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["POST "+sitePath(firewallACLsPath)] = func(*http.Request) (any, int) { return nil, 0 }
+	controller.handlers["GET "+sitePath(firewallACLsPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"totalRows": 1, "data": []FirewallACL{{ID: "a1", Name: "AZ"}}}, 0
+	}
+
+	_, err := client.CreateFirewallACL(context.Background(), FirewallACL{Name: "AZ", Type: SwitchACLType})
+
+	var postBody string
+	for _, request := range controller.requests {
+		if request.Method == "POST" && strings.HasSuffix(request.Path, firewallACLsPath) {
+			postBody = request.Body
+		}
+	}
+	if err != nil || !strings.Contains(postBody, `"bindingType":0`) {
+		t.Fatalf("err = %v, body = %s, want bindingType 0", err, postBody)
+	}
+}
