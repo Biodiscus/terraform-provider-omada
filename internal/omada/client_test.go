@@ -520,3 +520,18 @@ func TestParallelRequestsAfterTheSessionExpiredShareOneNewLogin(t *testing.T) {
 		t.Errorf("logins = %d, want 2: the first one and a single new one", logins)
 	}
 }
+
+func TestGetDHCPReservationSearchesForTheMacInsteadOfListingEverything(t *testing.T) {
+	controller, client := newFakeController(t)
+	var searchKey string
+	controller.handlers["GET "+sitePath(dhcpReservationsPath)] = func(request *http.Request) (any, int) {
+		searchKey = request.URL.Query().Get("searchKey")
+		return map[string]any{"totalRows": 1, "data": []DHCPReservation{{MAC: "AA-BB-CC-DD-EE-01", IPAddress: "192.168.0.5"}}}, 0
+	}
+
+	reservation, err := client.GetDHCPReservation(context.Background(), "AA-BB-CC-DD-EE-01")
+
+	if err != nil || reservation.IPAddress != "192.168.0.5" || searchKey != "AA-BB-CC-DD-EE-01" {
+		t.Fatalf("reservation = %+v, err = %v, searchKey = %q, want the reservation found by searching for its MAC", reservation, err, searchKey)
+	}
+}

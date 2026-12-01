@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 )
 
 const dhcpReservationsPath = "setting/service/dhcp"
@@ -27,11 +28,16 @@ func (client *Client) CreateDHCPReservation(ctx context.Context, reservation DHC
 
 func (client *Client) GetDHCPReservation(ctx context.Context, mac string) (DHCPReservation, error) {
 	var reservation DHCPReservation
-	current, err := client.findObject(ctx, client.siteURL(dhcpReservationsPath), "mac", mac)
+	current, err := client.findObject(ctx, client.dhcpReservationSearchURL(mac), "mac", mac)
 	if err != nil {
 		return reservation, fmt.Errorf("read DHCP reservation: %w", err)
 	}
 	return reservation, decodeObject(current, &reservation)
+}
+
+// Searching for the MAC keeps the controller from returning, and this client from paging through, every reservation.
+func (client *Client) dhcpReservationSearchURL(mac string) string {
+	return client.siteURL(dhcpReservationsPath) + "?searchKey=" + url.QueryEscape(mac)
 }
 
 func (client *Client) UpdateDHCPReservation(ctx context.Context, reservation DHCPReservation) error {

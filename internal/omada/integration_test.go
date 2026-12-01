@@ -88,6 +88,10 @@ func TestIntegrationDHCPReservationAndStaticRoute(t *testing.T) {
 	networkID, err := client.FindNetworkID(ctx, defaultNetworkName)
 	requireNoError(t, err)
 
+	neighbour := DHCPReservation{MAC: "AA-BB-CC-DD-EE-98", IPAddress: "192.168.0.98", NetworkID: networkID, Description: "it-neighbour", Enabled: true}
+	requireNoError(t, client.CreateDHCPReservation(ctx, neighbour))
+	cleanUp(t, func() error { return client.DeleteDHCPReservation(ctx, neighbour.MAC) })
+
 	reservation := DHCPReservation{MAC: "AA-BB-CC-DD-EE-99", IPAddress: "192.168.0.99", NetworkID: networkID, Description: "it", Enabled: true}
 	requireNoError(t, client.CreateDHCPReservation(ctx, reservation))
 	cleanUp(t, func() error { return client.DeleteDHCPReservation(ctx, reservation.MAC) })
@@ -95,7 +99,7 @@ func TestIntegrationDHCPReservationAndStaticRoute(t *testing.T) {
 	requireNoError(t, client.UpdateDHCPReservation(ctx, reservation))
 	readReservation, err := client.GetDHCPReservation(ctx, reservation.MAC)
 	requireNoError(t, err)
-	if readReservation.Description != "it-changed" {
+	if readReservation.MAC != reservation.MAC || readReservation.Description != "it-changed" {
 		t.Errorf("reservation = %+v, want the changed description", readReservation)
 	}
 

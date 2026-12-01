@@ -36,7 +36,8 @@ None has been through `tofu apply` yet.
 
 ## 3. Make the provider easier to use
 
-1. Faster DHCP reservation refresh. With 76 reservations a plan makes about 600 requests.
+1. DHCP reservation refresh still makes one request per reservation (76 on the live setup, down from about 600). One
+   shared list per run would make it 8, but the framework offers no batch read.
 2. Log out when done. The provider framework has no shutdown hook, so each run leaves its session to expire on the
    controller. Check whether the controller limits open sessions per account.
 3. Firewall rule reordering, so order doesn't depend on `depends_on` chains.
