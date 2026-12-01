@@ -49,3 +49,34 @@ resource "omada_static_route" "lab" {
   next_hop     = "192.168.0.2"
   metric       = 5
 }
+
+resource "omada_ip_group" "iot_range" {
+  name         = "IOT"
+  ip_addresses = ["192.168.3.1/24"]
+}
+
+resource "omada_ip_group" "dns" {
+  name         = "DNS Server"
+  ip_addresses = ["192.168.2.22/32"]
+  ports        = ["53"]
+}
+
+resource "omada_firewall_acl" "lan_to_iot" {
+  name             = "LAN Allow IoT"
+  policy           = "allow"
+  source_type      = "network"
+  source_ids       = [var.default_network_id]
+  destination_type = "ip_group"
+  destination_ids  = [omada_ip_group.iot_range.id]
+}
+
+resource "omada_firewall_acl" "deny_iot" {
+  name             = "Deny IOT"
+  policy           = "deny"
+  source_type      = "network"
+  source_ids       = [omada_network.iot.id]
+  destination_type = "ip_group"
+  destination_ids  = [omada_ip_group.iot_range.id]
+
+  depends_on = [omada_firewall_acl.lan_to_iot]
+}

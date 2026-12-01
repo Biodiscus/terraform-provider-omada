@@ -198,12 +198,13 @@ type page[T any] struct {
 func listAll[T any](ctx context.Context, client *Client, endpoint string) ([]T, error) {
 	var all []T
 	for pageNumber := 1; ; pageNumber++ {
-		query := url.Values{
-			"currentPage":     {fmt.Sprint(pageNumber)},
-			"currentPageSize": {fmt.Sprint(listPageSize)},
+		pageURL, err := pageEndpoint(endpoint, pageNumber)
+		if err != nil {
+			return nil, err
 		}
+
 		var current page[T]
-		if err := client.send(ctx, http.MethodGet, endpoint+"?"+query.Encode(), nil, &current); err != nil {
+		if err := client.send(ctx, http.MethodGet, pageURL, nil, &current); err != nil {
 			return nil, err
 		}
 
@@ -213,4 +214,16 @@ func listAll[T any](ctx context.Context, client *Client, endpoint string) ([]T, 
 			return all, nil
 		}
 	}
+}
+
+func pageEndpoint(endpoint string, pageNumber int) (string, error) {
+	parsed, err := url.Parse(endpoint)
+	if err != nil {
+		return "", fmt.Errorf("parse list endpoint: %w", err)
+	}
+	query := parsed.Query()
+	query.Set("currentPage", fmt.Sprint(pageNumber))
+	query.Set("currentPageSize", fmt.Sprint(listPageSize))
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), nil
 }

@@ -192,3 +192,43 @@ func TestCreateStaticRouteFindsTheIdByName(t *testing.T) {
 		t.Fatalf("id = %q, err = %v, want r1", id, err)
 	}
 }
+
+func TestListAllKeepsQueryParametersOfTheEndpoint(t *testing.T) {
+	controller, client := newFakeController(t)
+	var gotType string
+	controller.handlers["GET "+sitePath(firewallACLsPath)] = func(request *http.Request) (any, int) {
+		gotType = request.URL.Query().Get("type")
+		return map[string]any{"totalRows": 0, "data": []any{}}, 0
+	}
+
+	_, err := client.GetFirewallACL(context.Background(), "missing")
+
+	if !errors.Is(err, ErrNotFound) || gotType != "0" {
+		t.Fatalf("err = %v, type = %q, want not found with type=0", err, gotType)
+	}
+}
+
+func TestUpdateIPGroupAddressesTheGroupByTypeAndId(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(groupsPath)] = func(*http.Request) (any, int) {
+		return map[string]any{"data": []any{map[string]any{"groupId": "g1", "name": "old", "type": 1}}}, 0
+	}
+	controller.handlers["PATCH "+sitePath(groupsPath+"/1/g1")] = func(*http.Request) (any, int) { return nil, 0 }
+
+	err := client.UpdateIPGroup(context.Background(), "g1", IPGroup{Name: "new", Type: IPPortGroupType})
+
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+}
+
+func TestDeleteIPGroupAddressesTheGroupByTypeAndId(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["DELETE "+sitePath(groupsPath+"/0/g1")] = func(*http.Request) (any, int) { return nil, 0 }
+
+	err := client.DeleteIPGroup(context.Background(), IPGroupType, "g1")
+
+	if err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+}
