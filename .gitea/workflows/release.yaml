@@ -2,17 +2,22 @@ name: release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       GPG_FINGERPRINT: ${{ secrets.GPG_FINGERPRINT }}
       SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
 
       - uses: actions/setup-go@v5
         with:
@@ -21,11 +26,24 @@ jobs:
       - name: Test
         run: go test ./...
 
+      - name: Determine version
+        id: version
+        run: echo "version=$(scripts/version.sh)" >> "$GITHUB_OUTPUT"
+
       - name: Import signing key
         run: echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
 
       - name: Build and sign the release
-        run: scripts/build-release.sh "${GITHUB_REF_NAME#v}"
+        run: scripts/build-release.sh "${{ steps.version.outputs.version }}"
 
       - name: Upload to registry
-        run: scripts/upload-release.sh "${GITHUB_REF_NAME#v}"
+        run: scripts/upload-release.sh "${{ steps.version.outputs.version }}"
+
+      - name: Tag published version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ! git rev-parse --verify --quiet "refs/tags/v${VERSION}"; then
+            git tag "v${VERSION}"
+            git push origin "refs/tags/v${VERSION}"
+          fi
