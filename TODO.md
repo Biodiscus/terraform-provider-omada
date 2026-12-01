@@ -3,9 +3,9 @@
 Steps left to manage the whole Omada setup from OpenTofu. Items marked **(you)** need the repo owner.
 
 Already built: `omada_network`, `omada_port_profile`, `omada_dhcp_reservation`, `omada_static_route`,
-`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`, `omada_rate_limit_profile`, `omada_switch_acl`, `omada_wlan_group`, `omada_radius_profile`, `omada_ssid`. Write calls were checked
+`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`, `omada_rate_limit_profile`, `omada_switch_acl`, `omada_wlan_group`, `omada_radius_profile`, `omada_ssid`, `omada_time_range`. Write calls were checked
 against the docker controller (`compose.yaml`), except the port forward ones, which were built from the controller's web UI
-code because the docker controller has no WAN port. The rate limit, WLAN group, RADIUS profile, SSID and ACL calls (gateway
+code because the docker controller has no WAN port. The rate limit, time range, WLAN group, RADIUS profile, SSID and ACL calls (gateway
 and switch) passed a create, update, read and delete run there.
 None has been through `tofu apply` yet.
 
@@ -24,7 +24,7 @@ None has been through `tofu apply` yet.
 | --- | --- | --- |
 | Port forwards (8 on the live setup) | Built as `omada_port_forward`, from the controller's own web UI code. DMZ forwards are not covered | **(you)** The docker controller has no WAN port, so create is unverified. Try it on a spare forward, and check that `external_port` reads back as a string. |
 | Wi-Fi | Built: `omada_wlan_group`, `omada_radius_profile` (one auth server), `omada_ssid` (open, WPA2 personal, WPA2 enterprise, 2.4/5 GHz, VLAN id, rate limits). Not built: 6 GHz, WPA3, PPSK, RadSec/accounting/CoA, MAC filter, schedules, the enabled switch | **(you)** Check an import of a live SSID and RADIUS profile (`<wlan_group_id>/<ssid_id>` for SSIDs). SSIDs on other security types fail with a clear error. |
-| Rate limits and time ranges | `omada_rate_limit_profile` is built. `omada_time_range` is still missing: the API has day modes (every day, weekdays, weekend, custom) with minute ranges per day | **(you)** Rate limit delete is unverified. Time range needs a design for the day modes. |
+| Rate limits and time ranges | Built: `omada_rate_limit_profile` and `omada_time_range` (custom day mode only; an existing everyday, weekday or weekend range is read as its days). A range cannot end at 24:00 | None. |
 | VPN | L2TP server | Unverified. |
 | Switch ACLs (2, disabled) | Built as `omada_switch_acl`, sharing the firewall ACL code with `type=1`. Verified on the docker controller. MAC groups and per-switch binding are not covered | None. |
 | Site settings | Mesh, LEDs, device account and so on | Paths unverified. |
@@ -45,9 +45,8 @@ None has been through `tofu apply` yet.
    with `orgName`, `region`, `timeZone`), and integration tests for the resources the suite does not cover yet (port
    forwards need a gateway). The existing ones run with `OMADA_INTEGRATION_TESTS=1 go test -run Integration ./internal/omada/`
    and the `OMADA_*` variables set.
-5. A README, one example per resource and import instructions.
-6. Packaging: version set at build time, an install method (local mirror or `dev_overrides`), and a final decision on
-   the provider address and module path.
+5. Packaging: version set at build time, an install method beyond `dev_overrides` (a local mirror), and a final decision
+   on the provider address and module path.
 
 ## 4. Move the live setup over
 

@@ -535,3 +535,17 @@ func TestGetDHCPReservationSearchesForTheMacInsteadOfListingEverything(t *testin
 		t.Fatalf("reservation = %+v, err = %v, searchKey = %q, want the reservation found by searching for its MAC", reservation, err, searchKey)
 	}
 }
+
+func TestCreateTimeRangeReturnsTheProfileId(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["POST "+sitePath(timeRangesPath)] = func(*http.Request) (any, int) {
+		return map[string]string{"profileId": "t1"}, 0
+	}
+
+	id, err := client.CreateTimeRange(context.Background(), TimeRange{Name: "office", Periods: []TimePeriod{{Day: 2, StartMinute: 60, EndMinute: 120}}})
+
+	sentBody := controller.lastRequest().Body
+	if err != nil || id != "t1" || !strings.Contains(sentBody, `"dayTue":true`) || !strings.Contains(sentBody, `"dayType":2`) {
+		t.Fatalf("id = %q, err = %v, body = %s, want t1 with Tuesday active", id, err, sentBody)
+	}
+}

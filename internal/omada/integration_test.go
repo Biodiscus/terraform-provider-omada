@@ -234,3 +234,34 @@ func TestIntegrationClientLogsInAgainAfterTheSessionEnds(t *testing.T) {
 		t.Errorf("find the default network after the session ended: %v", err)
 	}
 }
+
+func TestIntegrationTimeRange(t *testing.T) {
+	client := newIntegrationClient(t)
+	ctx := context.Background()
+
+	id, err := client.CreateTimeRange(ctx, TimeRange{Name: integrationPrefix + "hours", Periods: []TimePeriod{{Day: 1, StartMinute: 8 * 60, EndMinute: 18*60 + 30}}})
+	requireNoError(t, err)
+	cleanUp(t, func() error { return client.DeleteTimeRange(ctx, id) })
+
+	requireNoError(t, client.UpdateTimeRange(ctx, id, TimeRange{
+		Name:    integrationPrefix + "hours",
+		Periods: []TimePeriod{{Day: 6, StartMinute: 9*60 + 15, EndMinute: 17 * 60}, {Day: 7, StartMinute: 9*60 + 15, EndMinute: 17 * 60}},
+	}))
+	timeRange, err := client.GetTimeRange(ctx, id)
+	requireNoError(t, err)
+	if len(timeRange.Periods) != 2 || timeRange.Periods[0].Day != 6 || timeRange.Periods[0].StartMinute != 9*60+15 {
+		t.Errorf("time range = %+v, want the two weekend periods from 09:15 to 17:00", timeRange)
+	}
+
+	everyDayBody := timeRangeBody(TimeRange{Name: integrationPrefix + "every-day"})
+	everyDayBody["dayMode"] = 0
+	everyDayBody["timeList"] = []timeEntry{{DayType: 0, StartHour: 8, EndHour: 9}}
+	var created createdTimeRange
+	requireNoError(t, client.send(ctx, http.MethodPost, client.siteURL(timeRangesPath), everyDayBody, &created))
+	cleanUp(t, func() error { return client.DeleteTimeRange(ctx, created.ID) })
+	everyDay, err := client.GetTimeRange(ctx, created.ID)
+	requireNoError(t, err)
+	if len(everyDay.Periods) != 7 {
+		t.Errorf("every-day range = %+v, want one period for each of the 7 days", everyDay.Periods)
+	}
+}
