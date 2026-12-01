@@ -113,3 +113,31 @@ resource "omada_switch_acl" "default_to_iot" {
   destination_type = "network"
   destination_ids  = [omada_network.iot.id]
 }
+
+resource "omada_wlan_group" "guests" {
+  name = "Guests"
+}
+
+resource "omada_radius_profile" "office" {
+  name          = "Office RADIUS"
+  server_host   = "192.168.0.10"
+  shared_secret = "replace-me"
+}
+
+resource "omada_ssid" "home" {
+  wlan_group_id        = omada_wlan_group.guests.id
+  name                 = "Home"
+  bands                = ["2.4ghz", "5ghz"]
+  security             = "wpa_personal"
+  passphrase           = "replace-with-a-real-passphrase"
+  vlan_id              = 420
+  client_rate_limit_id = omada_rate_limit_profile.guests.id
+}
+
+resource "omada_ssid" "office" {
+  wlan_group_id     = omada_wlan_group.guests.id
+  name              = "Office"
+  bands             = ["5ghz"]
+  security          = "wpa_enterprise"
+  radius_profile_id = omada_radius_profile.office.id
+}

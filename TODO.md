@@ -3,8 +3,10 @@
 Steps left to manage the whole Omada setup from OpenTofu. Items marked **(you)** need the repo owner.
 
 Already built: `omada_network`, `omada_port_profile`, `omada_dhcp_reservation`, `omada_static_route`,
-`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`, `omada_rate_limit_profile`, `omada_switch_acl`. All but the last three had their write
-calls checked by hand against the docker controller (`compose.yaml`); those three were built from the controller's web UI code.
+`omada_ip_group`, `omada_firewall_acl`, `omada_port_forward`, `omada_rate_limit_profile`, `omada_switch_acl`, `omada_wlan_group`, `omada_radius_profile`, `omada_ssid`. Write calls were checked
+against the docker controller (`compose.yaml`), except the port forward and switch ACL ones, which were built from the
+controller's web UI code. The rate limit, WLAN group, RADIUS profile and SSID calls passed a create, update, read and delete
+run there.
 None has been through `tofu apply` yet.
 
 ## 1. Check what's built
@@ -21,7 +23,7 @@ None has been through `tofu apply` yet.
 | Area | What's missing | Blocker |
 | --- | --- | --- |
 | Port forwards (8 on the live setup) | Built as `omada_port_forward`, from the controller's own web UI code. DMZ forwards are not covered | **(you)** The docker controller has no WAN port, so create is unverified. Try it on a spare forward, and check that `external_port` reads back as a string. |
-| Wi-Fi | WLAN group, SSIDs (5), RADIUS profiles (2) | None. SSID passphrases must be sensitive, and RADIUS secrets come back as `******`. |
+| Wi-Fi | Built: `omada_wlan_group`, `omada_radius_profile` (one auth server), `omada_ssid` (open, WPA2 personal, WPA2 enterprise, 2.4/5 GHz, VLAN id, rate limits). Not built: 6 GHz, WPA3, PPSK, RadSec/accounting/CoA, MAC filter, schedules, the enabled switch | **(you)** Check an import of a live SSID and RADIUS profile (`<wlan_group_id>/<ssid_id>` for SSIDs). SSIDs on other security types fail with a clear error. |
 | Rate limits and time ranges | `omada_rate_limit_profile` is built. `omada_time_range` is still missing: the API has day modes (every day, weekdays, weekend, custom) with minute ranges per day | **(you)** Rate limit delete is unverified. Time range needs a design for the day modes. |
 | VPN | L2TP server | Unverified. |
 | Switch ACLs (2, disabled) | Built as `omada_switch_acl`, sharing the firewall ACL code with `type=1`. MAC groups and per-switch binding are not covered | **(you)** Create is unverified. Try it on a spare rule. |

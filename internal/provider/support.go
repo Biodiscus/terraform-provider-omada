@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -57,4 +58,9 @@ func stringOrNull(value string) types.String {
 // resourceState is the part of tfsdk.State that Create, Read and Update responses share.
 type resourceState interface {
 	Set(ctx context.Context, val interface{}) diag.Diagnostics
+}
+
+func splitImportID(importID string) (string, string, bool) {
+	first, second, hasSeparator := strings.Cut(importID, "/")
+	return first, second, hasSeparator && first != "" && second != ""
 }

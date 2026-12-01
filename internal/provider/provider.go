@@ -110,6 +110,9 @@ func (p *omadaProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewSwitchACLResource,
 		NewPortForwardResource,
 		NewRateLimitProfileResource,
+		NewWLANGroupResource,
+		NewRadiusProfileResource,
+		NewSSIDResource,
 	}
 }
 

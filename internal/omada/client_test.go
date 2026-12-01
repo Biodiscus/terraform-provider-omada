@@ -287,3 +287,74 @@ func TestGetFirewallACLListsRulesOfTheRequestedType(t *testing.T) {
 		t.Fatalf("acl = %+v, err = %v, type = %q, want the switch rule with type=1", acl, err, gotType)
 	}
 }
+
+func TestCreateSSIDSendsTheSwitchesTheControllerRequires(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["POST "+sitePath("setting/wlans/g1/ssids")] = func(*http.Request) (any, int) {
+		return map[string]string{"ssidId": "s1"}, 0
+	}
+
+	id, err := client.CreateSSID(context.Background(), "g1", SSID{Name: "home", Band: 3, Security: PersonalSecurity})
+
+	sentBody := controller.lastRequest().Body
+	hasSwitches := strings.Contains(sentBody, `"macFilterEnable":false`) && strings.Contains(sentBody, `"wlanScheduleEnable":false`) &&
+		strings.Contains(sentBody, `"guestNetEnable":false`)
+	if err != nil || id != "s1" || !hasSwitches {
+		t.Fatalf("id = %q, err = %v, body = %s, want s1 with the required switches", id, err, sentBody)
+	}
+}
+
+func TestUpdateSSIDDropsPassphraseSettingsWhenTheSSIDBecomesOpen(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath("setting/wlans/g1/ssids")] = func(*http.Request) (any, int) {
+		existing := map[string]any{"id": "s1", "name": "home", "pskSetting": map[string]any{"securityKey": "old"}, "pmfMode": 3}
+		return map[string]any{"totalRows": 1, "data": []any{existing}}, 0
+	}
+	controller.handlers["PATCH "+sitePath("setting/wlans/g1/ssids/s1")] = func(*http.Request) (any, int) {
+		return nil, 0
+	}
+
+	err := client.UpdateSSID(context.Background(), "g1", "s1", SSID{Name: "home", Security: OpenSecurity})
+
+	sentBody := controller.lastRequest().Body
+	if err != nil || strings.Contains(sentBody, "pskSetting") {
+		t.Fatalf("err = %v, body = %s, want no pskSetting", err, sentBody)
+	}
+}
+
+func TestUpdateRadiusProfileKeepsRadSecSettingsOfTheServer(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(radiusProfilesPath)] = func(*http.Request) (any, int) {
+		server := map[string]any{"radiusServerIp": "1.1.1.1", "radiusPort": 2083, "radSecEnable": true, "caCert": "ca1"}
+		return []any{map[string]any{"radiusProfileId": "r1", "name": "old", "authServer": []any{server}}}, 0
+	}
+	controller.handlers["PATCH "+sitePath(radiusProfilesPath+"/r1")] = func(*http.Request) (any, int) {
+		return nil, 0
+	}
+
+	err := client.UpdateRadiusProfile(context.Background(), "r1", RadiusProfile{
+		Name: "new", AuthenticationHost: RadiusServer{Host: "2.2.2.2", Port: 2083, Secret: "s"},
+	})
+
+	sentBody := controller.lastRequest().Body
+	keepsRadSec := strings.Contains(sentBody, `"radSecEnable":true`) && strings.Contains(sentBody, `"caCert":"ca1"`)
+	if err != nil || !keepsRadSec || !strings.Contains(sentBody, `"radiusServerIp":"2.2.2.2"`) {
+		t.Fatalf("err = %v, body = %s, want the new host with RadSec settings kept", err, sentBody)
+	}
+}
+
+func TestCreateRadiusProfileSendsTheAuthenticationServer(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["POST "+sitePath(radiusProfilesPath)] = func(*http.Request) (any, int) {
+		return map[string]string{"id": "r1"}, 0
+	}
+
+	id, err := client.CreateRadiusProfile(context.Background(), RadiusProfile{
+		Name: "office", AuthenticationHost: RadiusServer{Host: "10.0.0.5", Port: 1812, Secret: "s"},
+	})
+
+	sentBody := controller.lastRequest().Body
+	if err != nil || id != "r1" || !strings.Contains(sentBody, `"radiusServerIp":"10.0.0.5"`) {
+		t.Fatalf("id = %q, err = %v, body = %s, want r1 with the server", id, err, sentBody)
+	}
+}
