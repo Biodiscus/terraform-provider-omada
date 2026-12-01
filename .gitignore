@@ -1,0 +1,5 @@
+/terraform-provider-omada
+/terraform-omada-provider
+.terraform/
+*.tfstate*
+.env
