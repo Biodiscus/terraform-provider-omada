@@ -431,3 +431,19 @@ func TestFindIPGroupIDIgnoresGroupsOfOtherKinds(t *testing.T) {
 		t.Fatalf("id = %q, err = %v, want the IP group", id, err)
 	}
 }
+
+func TestUpdateNetworkDropsAnEmptyDHCPGuard(t *testing.T) {
+	controller, client := newFakeController(t)
+	controller.handlers["GET "+sitePath(networksPath)] = func(*http.Request) (any, int) {
+		existing := map[string]any{"id": "n1", "name": "Old", "dhcpGuard": map[string]any{}}
+		return map[string]any{"totalRows": 1, "data": []any{existing}}, 0
+	}
+	controller.handlers["PATCH "+sitePath(networksPath+"/n1")] = func(*http.Request) (any, int) { return nil, 0 }
+
+	err := client.UpdateNetwork(context.Background(), "n1", Network{Name: "New", Purpose: "vlan", VLAN: 5})
+
+	sentBody := controller.lastRequest().Body
+	if err != nil || strings.Contains(sentBody, "dhcpGuard") {
+		t.Fatalf("err = %v, body = %s, want no dhcpGuard", err, sentBody)
+	}
+}

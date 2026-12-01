@@ -39,8 +39,10 @@ None has been through `tofu apply` yet.
 1. Faster DHCP reservation refresh. With 76 reservations a plan makes about 600 requests.
 2. Log in again when the session expires, and log out when done.
 3. Firewall rule reordering, so order doesn't depend on `depends_on` chains.
-4. Go integration tests against the docker controller, gated by an environment variable, plus a script for its
-   first-run setup (`anon/local/register`, then `anon/cmd/wizardConfigForLocal` with `orgName`, `region`, `timeZone`).
+4. A script for the docker controller's first-run setup (`anon/local/register`, then `anon/cmd/wizardConfigForLocal`
+   with `orgName`, `region`, `timeZone`), and integration tests for the resources the suite does not cover yet (port
+   forwards need a gateway). The existing ones run with `OMADA_INTEGRATION_TESTS=1 go test -run Integration ./internal/omada/`
+   and the `OMADA_*` variables set.
 5. A README, one example per resource and import instructions.
 6. Packaging: version set at build time, an install method (local mirror or `dev_overrides`), and a final decision on
    the provider address and module path.

@@ -67,10 +67,19 @@ func (client *Client) UpdateNetwork(ctx context.Context, id string, network Netw
 	if err != nil {
 		return err
 	}
+	dropEmptyDHCPGuard(body)
 	if err := client.send(ctx, http.MethodPatch, client.siteURL(networksPath+"/"+id), body, nil); err != nil {
 		return fmt.Errorf("update network %q: %w", network.Name, err)
 	}
 	return nil
+}
+
+// A network without DHCP guard is read as an empty object, which the controller then refuses on update.
+func dropEmptyDHCPGuard(body object) {
+	guard, isObject := body["dhcpGuard"].(map[string]any)
+	if isObject && len(guard) == 0 {
+		delete(body, "dhcpGuard")
+	}
 }
 
 func (client *Client) DeleteNetwork(ctx context.Context, id string) error {
