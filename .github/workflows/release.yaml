@@ -11,6 +11,10 @@ permissions:
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    env:
+      REGISTRY_URL: ${{ secrets.REGISTRY_URL }}
+      # Only GitHub publishes a GitHub release; Gitea just builds and signs
+      GORELEASER_FLAGS: ${{ github.server_url == 'https://github.com' && ' ' || '--skip=publish' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,9 +27,13 @@ jobs:
       - name: Test
         run: go test ./...
 
+      - name: Determine version
+        id: version
+        run: echo "version=$(scripts/version.sh)" >> "$GITHUB_OUTPUT"
+
       - name: Tag new version
         run: |
-          git tag "v$(scripts/version.sh)"
+          git tag "v${{ steps.version.outputs.version }}"
           git push origin --tags
 
       - name: Import signing key
@@ -37,7 +45,14 @@ jobs:
 
       - uses: goreleaser/goreleaser-action@v6
         with:
-          args: release --clean
+          args: release --clean ${{ env.GORELEASER_FLAGS }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.signing-key.outputs.fingerprint }}
+
+      - name: Upload to private registry
+        if: env.REGISTRY_URL != ''
+        env:
+          GPG_FINGERPRINT: ${{ steps.signing-key.outputs.fingerprint }}
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: scripts/upload-release.sh "${{ steps.version.outputs.version }}"

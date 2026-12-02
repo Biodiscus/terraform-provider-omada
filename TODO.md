@@ -16,7 +16,7 @@
 - [x] Add a GitHub Actions workflow that runs GoReleaser on `vX.Y.Z` tags
 - [x] Generate a new RSA GPG key for public releases (the Terraform registry rejects ECC keys); keep it out of git (in `signing-key/github/`)
 - [X] Store the private key and passphrase as GitHub Actions secrets (`GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`)
-- [x] Keep the Gitea release workflow and `scripts/` as they are (private registry); the GitHub pipeline is separate
+- [x] One workflow (`.github/workflows/release.yaml`) serves both hosts; Gitea skips the GitHub release and uploads to the private registry when `REGISTRY_URL` is set
 
 ### Registration
 - [ ] Terraform Registry: sign in with GitHub, Publish → Provider, add the public GPG key, select the repo
