@@ -9,7 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"glitter.internal.tarwelaan.nl/biodiscus/terraform-omada-provider/internal/omada"
+	"github.com/Biodiscus/terraform-provider-omada/internal/omada"
 )
 
 // configureAPI turns the provider's client into the small interface a resource needs.

@@ -3,7 +3,7 @@ package provider
 import (
 	"testing"
 
-	"glitter.internal.tarwelaan.nl/biodiscus/terraform-omada-provider/internal/omada"
+	"github.com/Biodiscus/terraform-provider-omada/internal/omada"
 )
 
 func TestRateLimitProfileWithoutLimitsLeavesBothDisabled(t *testing.T) {

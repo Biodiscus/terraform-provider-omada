@@ -8,10 +8,12 @@ import (
 	frameworkprovider "github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 
-	"glitter.internal.tarwelaan.nl/biodiscus/terraform-omada-provider/internal/provider"
+	"github.com/Biodiscus/terraform-provider-omada/internal/provider"
 )
 
-const providerAddress = "tf-registry.internal.tarwelaan.nl/biodiscus/omada"
+//go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.25.0 generate --provider-name omada
+
+const providerAddress = "registry.terraform.io/biodiscus/omada"
 
 func main() {
 	var isDebugMode bool

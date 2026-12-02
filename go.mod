@@ -1,4 +1,4 @@
-module glitter.internal.tarwelaan.nl/biodiscus/terraform-omada-provider
+module github.com/Biodiscus/terraform-provider-omada
 
 go 1.25.2
 

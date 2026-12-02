@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     omada = {
-      source = "tf-registry.internal.tarwelaan.nl/biodiscus/omada"
+      source = "biodiscus/omada"
     }
   }
 }

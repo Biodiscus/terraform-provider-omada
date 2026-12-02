@@ -3,20 +3,20 @@
 ## Publish to the public Terraform / OpenTofu registries
 
 ### Repo changes
-- [ ] Rename the GitHub repo to `terraform-provider-omada` (registries require the `terraform-provider-<name>` pattern)
-- [ ] Update the `github` git remote to the new repo name
-- [ ] Change the module path in `go.mod` to `github.com/Biodiscus/terraform-provider-omada` and update all imports
-- [ ] Change `providerAddress` in `main.go` to `registry.terraform.io/biodiscus/omada` (or the OpenTofu address)
-- [ ] Add a `LICENSE` file
-- [ ] Generate docs with `tfplugindocs` into `docs/`, and check `examples/` is complete
-- [ ] Add `terraform-registry-manifest.json` (`{"version":1,"metadata":{"protocol_versions":["6.0"]}}`), after confirming the protocol version
+- [X] Rename the GitHub repo to `terraform-provider-omada` (registries require the `terraform-provider-<name>` pattern)
+- [X] Update the `github` git remote to the new repo name
+- [x] Change the module path in `go.mod` to `github.com/Biodiscus/terraform-provider-omada` and update all imports
+- [x] Change `providerAddress` in `main.go` to `registry.terraform.io/biodiscus/omada` (or the OpenTofu address)
+- [X] Add a `LICENSE` file
+- [x] Generate docs with `tfplugindocs` into `docs/`, and check `examples/` is complete
+- [x] Add `terraform-registry-manifest.json` (protocol 6, the framework default)
 
 ### Release pipeline
-- [ ] Add a GoReleaser config producing `terraform-provider-omada_<version>_<os>_<arch>.zip`, `_SHA256SUMS` and `_SHA256SUMS.sig`
-- [ ] Add a GitHub Actions workflow that runs GoReleaser on `vX.Y.Z` tags
-- [ ] Generate a new RSA GPG key for public releases (the Terraform registry rejects ECC keys); keep it out of git
-- [ ] Store the private key and passphrase as GitHub Actions secrets
-- [ ] Decide what happens to the existing Gitea release workflow and `scripts/` (private registry)
+- [x] Add a GoReleaser config producing `terraform-provider-omada_<version>_<os>_<arch>.zip`, `_SHA256SUMS` and `_SHA256SUMS.sig`
+- [x] Add a GitHub Actions workflow that runs GoReleaser on `vX.Y.Z` tags
+- [x] Generate a new RSA GPG key for public releases (the Terraform registry rejects ECC keys); keep it out of git (in `signing-key/github/`)
+- [X] Store the private key and passphrase as GitHub Actions secrets (`GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`)
+- [x] Keep the Gitea release workflow and `scripts/` as they are (private registry); the GitHub pipeline is separate
 
 ### Registration
 - [ ] Terraform Registry: sign in with GitHub, Publish → Provider, add the public GPG key, select the repo

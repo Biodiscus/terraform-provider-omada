@@ -5,7 +5,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 
-	"glitter.internal.tarwelaan.nl/biodiscus/terraform-omada-provider/internal/omada"
+	"github.com/Biodiscus/terraform-provider-omada/internal/omada"
 )
 
 func TestPortForwardSurvivesAModelRoundTrip(t *testing.T) {

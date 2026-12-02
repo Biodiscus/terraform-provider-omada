@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"glitter.internal.tarwelaan.nl/biodiscus/terraform-omada-provider/internal/omada"
+	"github.com/Biodiscus/terraform-provider-omada/internal/omada"
 )
 
 type ipGroupAPI interface {
