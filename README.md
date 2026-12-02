@@ -3,7 +3,7 @@
 A Terraform/OpenTofu provider that manages a TP-Link Omada controller through the same session API the web UI uses.
 Tested against controller version 6.3.0.45.
 
-Status: in development. Port forwards have never run against a controller with a gateway. See `TODO.md`.
+Status: in development. Port forwards have never run against a controller with a gateway.
 
 ## Install for local use
 
@@ -102,7 +102,7 @@ resource "omada_ssid" "iot" {
 - **Time ranges are stored one entry per day.** Ranges the controller stores as every day, weekdays or weekend are read
   as the matching days. Times run from 00:00 to 23:59, so a range cannot end at 24:00.
 - **Not covered:** VPN, site settings, per-port and per-device settings, WAN settings, 6 GHz and WPA3 SSIDs,
-  PPSK, RadSec and accounting on RADIUS profiles, MAC and domain groups. `TODO.md` has the details.
+  PPSK, RadSec and accounting on RADIUS profiles, MAC and domain groups.
 
 ## Development
 
