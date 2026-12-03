@@ -41,18 +41,19 @@ type ssidResource struct {
 }
 
 type ssidModel struct {
-	ID                types.String `tfsdk:"id"`
-	WLANGroupID       types.String `tfsdk:"wlan_group_id"`
-	Name              types.String `tfsdk:"name"`
-	Bands             types.Set    `tfsdk:"bands"`
-	Security          types.String `tfsdk:"security"`
-	Passphrase        types.String `tfsdk:"passphrase"`
-	RadiusProfileID   types.String `tfsdk:"radius_profile_id"`
-	VLANID            types.Int64  `tfsdk:"vlan_id"`
-	IsHidden          types.Bool   `tfsdk:"hidden"`
-	ProtectedFrames   types.String `tfsdk:"protected_management_frames"`
-	ClientRateLimitID types.String `tfsdk:"client_rate_limit_id"`
-	SSIDRateLimitID   types.String `tfsdk:"ssid_rate_limit_id"`
+	ID                types.String    `tfsdk:"id"`
+	WLANGroupID       types.String    `tfsdk:"wlan_group_id"`
+	Name              types.String    `tfsdk:"name"`
+	Bands             types.Set       `tfsdk:"bands"`
+	Security          types.String    `tfsdk:"security"`
+	Passphrase        types.String    `tfsdk:"passphrase"`
+	RadiusProfileID   types.String    `tfsdk:"radius_profile_id"`
+	VLANID            types.Int64     `tfsdk:"vlan_id"`
+	IsHidden          types.Bool      `tfsdk:"hidden"`
+	ProtectedFrames   types.String    `tfsdk:"protected_management_frames"`
+	ClientRateLimitID types.String    `tfsdk:"client_rate_limit_id"`
+	SSIDRateLimitID   types.String    `tfsdk:"ssid_rate_limit_id"`
+	HotspotV2         *hotspotV2Model `tfsdk:"hotspot_v2"`
 }
 
 func NewSSIDResource() resource.Resource {
@@ -97,6 +98,7 @@ func (r *ssidResource) Schema(_ context.Context, _ resource.SchemaRequest, respo
 			},
 			"client_rate_limit_id": schema.StringAttribute{Optional: true, Description: "Id of an omada_rate_limit_profile applied to each client."},
 			"ssid_rate_limit_id":   schema.StringAttribute{Optional: true, Description: "Id of an omada_rate_limit_profile applied to the whole SSID."},
+			"hotspot_v2":           hotspotV2Attribute(),
 		},
 	}
 }
@@ -192,6 +194,7 @@ func ssidFromModel(ctx context.Context, model ssidModel, diagnostics *diag.Diagn
 		VLAN:        vlanSettingsFromID(model.VLANID),
 		ClientLimit: omada.RateLimitReference{ProfileID: model.ClientRateLimitID.ValueString()},
 		SSIDLimit:   omada.RateLimitReference{ProfileID: model.SSIDRateLimitID.ValueString()},
+		HotspotV2:   hotspotV2FromModel(model.HotspotV2),
 	}
 	applySecurity(&ssid, model, diagnostics)
 	return ssid
@@ -311,6 +314,7 @@ func modelFromSSID(ssid omada.SSID, wlanGroupID types.String, diagnostics *diag.
 		ProtectedFrames:   pmfNameOrNull(ssid.PMFMode),
 		ClientRateLimitID: stringOrNull(ssid.ClientLimit.ProfileID),
 		SSIDRateLimitID:   stringOrNull(ssid.SSIDLimit.ProfileID),
+		HotspotV2:         hotspotV2ModelFromSettings(ssid.HotspotV2),
 	}
 	if ssid.Personal != nil {
 		model.Passphrase = types.StringValue(ssid.Personal.Passphrase)

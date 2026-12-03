@@ -1,6 +1,9 @@
 package provider
 
 import (
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"reflect"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -111,5 +114,67 @@ func TestImportIDNeedsAWLANGroupAndAnSSID(t *testing.T) {
 
 	if group != "g1" || ssid != "s1" || !isValid || isMissingSSIDValid {
 		t.Errorf("group = %q, ssid = %q, valid = %v, missing valid = %v", group, ssid, isValid, isMissingSSIDValid)
+	}
+}
+
+func passpointModel() *hotspotV2Model {
+	return &hotspotV2Model{
+		OperatorDomain:       "example.org",
+		OperatorFriendlyName: "Example",
+		HasInternet:          true,
+		AvailabilityIPv4:     3,
+		Realms: []hotspotRealmModel{{
+			Name:       "example.org",
+			EAPMethods: []eapMethodModel{{Method: 21, Parameters: []eapParameterModel{{ID: 2, Value: 1}}}},
+		}},
+	}
+}
+
+func TestSSIDWithHotspotV2SurvivesAModelRoundTrip(t *testing.T) {
+	var diagnostics diag.Diagnostics
+	model := personalSSIDModel(t)
+	model.HotspotV2 = passpointModel()
+
+	ssid := ssidFromModel(t.Context(), model, &diagnostics)
+	result := modelFromSSID(ssid, model.WLANGroupID, &diagnostics)
+
+	if !ssid.HotspotV2.IsEnabled || !reflect.DeepEqual(result.HotspotV2, model.HotspotV2) {
+		t.Errorf("hotspot = %+v, want %+v enabled", result.HotspotV2, model.HotspotV2)
+	}
+}
+
+func TestSSIDWithoutHotspotV2SendsNoSettings(t *testing.T) {
+	var diagnostics diag.Diagnostics
+
+	ssid := ssidFromModel(t.Context(), personalSSIDModel(t), &diagnostics)
+
+	if ssid.HotspotV2 != nil {
+		t.Errorf("hotspot = %+v, want none", ssid.HotspotV2)
+	}
+}
+
+func TestSSIDWithHotspotV2SwitchedOffIsReadWithoutTheBlock(t *testing.T) {
+	var diagnostics diag.Diagnostics
+	ssid := ssidFromModel(t.Context(), personalSSIDModel(t), &diagnostics)
+	ssid.HotspotV2 = &omada.HotspotV2Settings{IsEnabled: false, OperatorDomain: "example.org"}
+
+	result := modelFromSSID(ssid, types.StringValue("g1"), &diagnostics)
+
+	if result.HotspotV2 != nil {
+		t.Errorf("hotspot = %+v, want none while the controller has it switched off", result.HotspotV2)
+	}
+}
+
+func TestSSIDModelWithHotspotV2FitsTheSchema(t *testing.T) {
+	var schemaResponse resource.SchemaResponse
+	NewSSIDResource().Schema(t.Context(), resource.SchemaRequest{}, &schemaResponse)
+	model := personalSSIDModel(t)
+	model.HotspotV2 = passpointModel()
+	state := tfsdk.State{Schema: schemaResponse.Schema}
+
+	diagnostics := state.Set(t.Context(), model)
+
+	if diagnostics.HasError() || schemaResponse.Diagnostics.HasError() {
+		t.Errorf("diagnostics = %v, want the model to fit the schema", diagnostics)
 	}
 }

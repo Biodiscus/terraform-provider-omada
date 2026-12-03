@@ -41,6 +41,7 @@ type SSID struct {
 	VLAN        VLANSettings       `json:"vlanSetting"`
 	ClientLimit RateLimitReference `json:"rateLimit"`
 	SSIDLimit   RateLimitReference `json:"ssidRateLimit"`
+	HotspotV2   *HotspotV2Settings `json:"hotspotV2Setting,omitempty"`
 }
 
 type PersonalSettings struct {
@@ -121,6 +122,7 @@ func (client *Client) UpdateSSID(ctx context.Context, wlanGroupID string, id str
 		return err
 	}
 	dropSecuritySettingsThatNoLongerApply(body, ssid)
+	disableHotspotV2WhenNotManaged(body, ssid)
 
 	if err := client.send(ctx, http.MethodPatch, client.ssidsURL(wlanGroupID)+"/"+id, body, nil); err != nil {
 		return fmt.Errorf("update SSID %q: %w", ssid.Name, err)

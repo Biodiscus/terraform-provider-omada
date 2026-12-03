@@ -549,3 +549,41 @@ func TestCreateTimeRangeReturnsTheProfileId(t *testing.T) {
 		t.Fatalf("id = %q, err = %v, body = %s, want t1 with Tuesday active", id, err, sentBody)
 	}
 }
+
+func fakeSSIDWithHotspotV2(controller *fakeController) {
+	controller.handlers["GET "+sitePath("setting/wlans/g1/ssids")] = func(*http.Request) (any, int) {
+		existing := map[string]any{
+			"id": "s1", "name": "eduroam",
+			"hotspotV2Setting": map[string]any{"hotspotV2Enable": true, "operatorDomain": "example.org", "plmnId": []any{"20404"}},
+		}
+		return map[string]any{"totalRows": 1, "data": []any{existing}}, 0
+	}
+	controller.handlers["PATCH "+sitePath("setting/wlans/g1/ssids/s1")] = func(*http.Request) (any, int) {
+		return nil, 0
+	}
+}
+
+func TestUpdateSSIDKeepsHotspotV2SettingsTheProviderDoesNotManage(t *testing.T) {
+	controller, client := newFakeController(t)
+	fakeSSIDWithHotspotV2(controller)
+	settings := &HotspotV2Settings{IsEnabled: true, OperatorDomain: "example.net", Realms: []HotspotV2Realm{}}
+
+	err := client.UpdateSSID(context.Background(), "g1", "s1", SSID{Name: "eduroam", HotspotV2: settings})
+
+	sentBody := controller.lastRequest().Body
+	if err != nil || !strings.Contains(sentBody, `"plmnId":["20404"]`) || !strings.Contains(sentBody, `"operatorDomain":"example.net"`) {
+		t.Fatalf("err = %v, body = %s, want the new domain and the old PLMN id", err, sentBody)
+	}
+}
+
+func TestUpdateSSIDWithoutHotspotV2SwitchesItOffAndKeepsItsSettings(t *testing.T) {
+	controller, client := newFakeController(t)
+	fakeSSIDWithHotspotV2(controller)
+
+	err := client.UpdateSSID(context.Background(), "g1", "s1", SSID{Name: "eduroam"})
+
+	sentBody := controller.lastRequest().Body
+	if err != nil || !strings.Contains(sentBody, `"hotspotV2Enable":false`) || !strings.Contains(sentBody, `"operatorDomain":"example.org"`) {
+		t.Fatalf("err = %v, body = %s, want Hotspot 2.0 off with the old domain", err, sentBody)
+	}
+}
