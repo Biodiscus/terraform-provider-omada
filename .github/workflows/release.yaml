@@ -25,7 +25,9 @@ jobs:
           go-version-file: go.mod
 
       - name: Test
-        run: go test ./...
+        run: |
+          go test ./...
+          scripts/version_test.sh
 
       - name: Determine version
         id: version
