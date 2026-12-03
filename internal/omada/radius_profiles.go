@@ -11,7 +11,7 @@ const (
 	defaultInterimUpdateSeconds = 600
 )
 
-// RadiusProfile covers one authentication server. Accounting, RadSec, CoA and proxy settings stay as the controller has them.
+// RadiusProfile covers one authentication server. Accounting, CoA and proxy settings stay as the controller has them.
 type RadiusProfile struct {
 	ID                 string       `json:"radiusProfileId,omitempty"`
 	Name               string       `json:"name"`
@@ -23,6 +23,10 @@ type RadiusServer struct {
 	Host   string `json:"radiusServerIp"`
 	Port   int64  `json:"radiusPort"`
 	Secret string `json:"radiusPwd"`
+
+	RadSecEnabled       bool   `json:"radSecEnable"`
+	CACertificateID     string `json:"caCert,omitempty"`
+	ClientCertificateID string `json:"clientCert,omitempty"`
 }
 
 func (client *Client) CreateRadiusProfile(ctx context.Context, profile RadiusProfile) (string, error) {
@@ -88,7 +92,7 @@ func newRadiusProfileDefaults() object {
 	}
 }
 
-// mergeFirstAuthServer keeps the settings of the server this provider does not manage, such as RadSec certificates.
+// mergeFirstAuthServer keeps the settings of the server this provider does not manage.
 func mergeFirstAuthServer(body object, server RadiusServer) error {
 	servers, _ := body["authServer"].([]any)
 	if len(servers) == 0 {

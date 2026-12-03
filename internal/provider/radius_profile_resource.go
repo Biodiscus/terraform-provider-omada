@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -35,6 +36,10 @@ type radiusProfileModel struct {
 	ServerPort     types.Int64  `tfsdk:"server_port"`
 	SharedSecret   types.String `tfsdk:"shared_secret"`
 	VLANAssignment types.Bool   `tfsdk:"vlan_assignment"`
+
+	RadSecEnabled       types.Bool   `tfsdk:"radsec_enabled"`
+	CACertificateID     types.String `tfsdk:"radsec_ca_certificate_id"`
+	ClientCertificateID types.String `tfsdk:"radsec_client_certificate_id"`
 }
 
 func NewRadiusProfileResource() resource.Resource {
@@ -63,6 +68,19 @@ func (r *radiusProfileResource) Schema(_ context.Context, _ resource.SchemaReque
 				Description: "The controller does not return the secret reliably, so a change made outside OpenTofu is not detected.",
 			},
 			"vlan_assignment": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false)},
+			"radsec_enabled":  schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false)},
+			"radsec_ca_certificate_id": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Default:     stringdefault.StaticString(""),
+				Description: "ID of the certificate profile with the CA that verifies the RADIUS server. Needs Omada Controller 6.1 or newer.",
+			},
+			"radsec_client_certificate_id": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Default:     stringdefault.StaticString(""),
+				Description: "ID of the certificate profile with the client certificate the access points identify with.",
+			},
 		},
 	}
 }
@@ -147,6 +165,10 @@ func radiusProfileFromModel(model radiusProfileModel) omada.RadiusProfile {
 			Host:   model.ServerHost.ValueString(),
 			Port:   model.ServerPort.ValueInt64(),
 			Secret: model.SharedSecret.ValueString(),
+
+			RadSecEnabled:       model.RadSecEnabled.ValueBool(),
+			CACertificateID:     model.CACertificateID.ValueString(),
+			ClientCertificateID: model.ClientCertificateID.ValueString(),
 		},
 	}
 }
@@ -160,5 +182,9 @@ func modelFromRadiusProfile(profile omada.RadiusProfile, knownSecret types.Strin
 		ServerPort:     types.Int64Value(profile.AuthenticationHost.Port),
 		SharedSecret:   knownSecret,
 		VLANAssignment: types.BoolValue(profile.VLANAssignment),
+
+		RadSecEnabled:       types.BoolValue(profile.AuthenticationHost.RadSecEnabled),
+		CACertificateID:     types.StringValue(profile.AuthenticationHost.CACertificateID),
+		ClientCertificateID: types.StringValue(profile.AuthenticationHost.ClientCertificateID),
 	}
 }

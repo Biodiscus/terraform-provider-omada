@@ -335,10 +335,10 @@ func TestUpdateSSIDDropsPassphraseSettingsWhenTheSSIDBecomesOpen(t *testing.T) {
 	}
 }
 
-func TestUpdateRadiusProfileKeepsRadSecSettingsOfTheServer(t *testing.T) {
+func TestUpdateRadiusProfileSendsRadSecSettingsAndKeepsOtherServerSettings(t *testing.T) {
 	controller, client := newFakeController(t)
 	controller.handlers["GET "+sitePath(radiusProfilesPath)] = func(*http.Request) (any, int) {
-		server := map[string]any{"radiusServerIp": "1.1.1.1", "radiusPort": 2083, "radSecEnable": true, "caCert": "ca1"}
+		server := map[string]any{"radiusServerIp": "1.1.1.1", "radiusPort": 1812, "radSecEnable": false, "unmanaged": "kept"}
 		return []any{map[string]any{"radiusProfileId": "r1", "name": "old", "authServer": []any{server}}}, 0
 	}
 	controller.handlers["PATCH "+sitePath(radiusProfilesPath+"/r1")] = func(*http.Request) (any, int) {
@@ -346,13 +346,16 @@ func TestUpdateRadiusProfileKeepsRadSecSettingsOfTheServer(t *testing.T) {
 	}
 
 	err := client.UpdateRadiusProfile(context.Background(), "r1", RadiusProfile{
-		Name: "new", AuthenticationHost: RadiusServer{Host: "2.2.2.2", Port: 2083, Secret: "s"},
+		Name: "new", AuthenticationHost: RadiusServer{
+			Host: "2.2.2.2", Port: 2083, Secret: "s", RadSecEnabled: true, CACertificateID: "ca1", ClientCertificateID: "client1",
+		},
 	})
 
 	sentBody := controller.lastRequest().Body
-	keepsRadSec := strings.Contains(sentBody, `"radSecEnable":true`) && strings.Contains(sentBody, `"caCert":"ca1"`)
-	if err != nil || !keepsRadSec || !strings.Contains(sentBody, `"radiusServerIp":"2.2.2.2"`) {
-		t.Fatalf("err = %v, body = %s, want the new host with RadSec settings kept", err, sentBody)
+	sendsRadSec := strings.Contains(sentBody, `"radSecEnable":true`) &&
+		strings.Contains(sentBody, `"caCert":"ca1"`) && strings.Contains(sentBody, `"clientCert":"client1"`)
+	if err != nil || !sendsRadSec || !strings.Contains(sentBody, `"unmanaged":"kept"`) {
+		t.Fatalf("err = %v, body = %s, want the RadSec settings sent and the unmanaged setting kept", err, sentBody)
 	}
 }
 
