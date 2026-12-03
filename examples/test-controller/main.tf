@@ -118,6 +118,45 @@ resource "omada_wlan_group" "guests" {
   name = "Guests"
 }
 
+variable "radsec_ca_pem" {
+  type        = string
+  description = "PEM of the CA that verifies the RadSec server."
+}
+
+variable "radsec_client_pem" {
+  type        = string
+  description = "PEM of the client certificate the access points identify with."
+}
+
+variable "radsec_client_key_pem" {
+  type        = string
+  sensitive   = true
+  description = "PEM of the private key of the client certificate, without a password."
+}
+
+resource "omada_certificate" "radsec_ca" {
+  name        = "RadSec CA"
+  type        = "ca"
+  certificate = var.radsec_ca_pem
+}
+
+resource "omada_certificate" "radsec_client" {
+  name        = "RadSec client"
+  type        = "client"
+  certificate = var.radsec_client_pem
+  private_key = var.radsec_client_key_pem
+}
+
+resource "omada_radius_profile" "office_radsec" {
+  name                         = "Office RadSec"
+  server_host                  = "radius.example.org"
+  server_port                  = 2083
+  shared_secret                = "radsec"
+  radsec_enabled               = true
+  radsec_ca_certificate_id     = omada_certificate.radsec_ca.id
+  radsec_client_certificate_id = omada_certificate.radsec_client.id
+}
+
 resource "omada_radius_profile" "office" {
   name          = "Office RADIUS"
   server_host   = "192.168.0.10"

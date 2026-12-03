@@ -20,6 +20,11 @@ const (
 	requestTimeout = 30 * time.Second
 	listPageSize   = 100
 	successCode    = 0
+
+	jsonContentType = "application/json"
+	// The controller refuses the /openapi paths without it.
+	requestSourceHeader = "Omada-Request-Source"
+	requestSourceValue  = "web-local"
 )
 
 // ErrNotFound is returned when an object no longer exists on the controller.
@@ -171,6 +176,14 @@ func (client *Client) siteURL(path string) string {
 	return client.apiURL("sites/" + client.siteID + "/" + path)
 }
 
+func (client *Client) openAPISiteURL(path string) string {
+	return fmt.Sprintf("%s/openapi/v1/%s/sites/%s/%s", client.baseURL, client.omadacID, client.siteID, path)
+}
+
+func (client *Client) openAPIFilesURL(path string) string {
+	return fmt.Sprintf("%s/openapi/v1/%s/files/sites/%s/%s", client.baseURL, client.omadacID, client.siteID, path)
+}
+
 // send repeats a request once after logging in again when the session has expired.
 func (client *Client) send(ctx context.Context, method string, requestURL string, body any, result any) error {
 	expiredToken := client.csrfToken.get()
@@ -205,7 +218,7 @@ func (client *Client) sendOnce(ctx context.Context, method string, requestURL st
 }
 
 func (client *Client) doRequest(ctx context.Context, method string, requestURL string, body any) ([]byte, error) {
-	payload, err := encodeBody(body)
+	payload, contentType, err := encodeBody(body)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +227,8 @@ func (client *Client) doRequest(ctx context.Context, method string, requestURL s
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
-	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Content-Type", contentType)
+	request.Header.Set(requestSourceHeader, requestSourceValue)
 	if token := client.csrfToken.get(); token != "" {
 		request.Header.Set("Csrf-Token", token)
 	}
@@ -240,15 +254,19 @@ func doNotFollowRedirects(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
-func encodeBody(body any) (io.Reader, error) {
+// encodeBody sends a fileUpload as multipart form data and everything else as JSON.
+func encodeBody(body any) (io.Reader, string, error) {
 	if body == nil {
-		return nil, nil
+		return nil, jsonContentType, nil
+	}
+	if upload, isUpload := body.(fileUpload); isUpload {
+		return upload.encode()
 	}
 	encoded, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("encode request body: %w", err)
+		return nil, "", fmt.Errorf("encode request body: %w", err)
 	}
-	return bytes.NewReader(encoded), nil
+	return bytes.NewReader(encoded), jsonContentType, nil
 }
 
 type page[T any] struct {

@@ -16,6 +16,7 @@ type nameLookupAPI interface {
 	FindWLANGroupID(ctx context.Context, name string) (string, error)
 	FindRateLimitProfileID(ctx context.Context, name string) (string, error)
 	FindRadiusProfileID(ctx context.Context, name string) (string, error)
+	FindCertificateID(ctx context.Context, name string) (string, error)
 }
 
 type idLookup func(ctx context.Context, name string) (string, error)
@@ -72,6 +73,13 @@ func NewRadiusProfileDataSource() datasource.DataSource {
 	return &nameLookupDataSource{
 		typeSuffix: "_radius_profile", kind: "RADIUS profile",
 		chooseFind: func(api nameLookupAPI) idLookup { return api.FindRadiusProfileID },
+	}
+}
+
+func NewCertificateDataSource() datasource.DataSource {
+	return &nameLookupDataSource{
+		typeSuffix: "_certificate", kind: "certificate",
+		chooseFind: func(api nameLookupAPI) idLookup { return api.FindCertificateID },
 	}
 }
 

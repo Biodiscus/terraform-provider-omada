@@ -66,12 +66,13 @@ of anything it can find by name.
 | `omada_wlan_group` | WLAN groups | group id |
 | `omada_radius_profile` | RADIUS profile with one authentication server | profile id |
 | `omada_time_range` | Weekly schedules | time range id |
+| `omada_certificate` | CA and client certificates, for example for RadSec | certificate id |
 | `omada_ssid` | Open, WPA2 personal and WPA2 enterprise SSIDs on 2.4 and 5 GHz | `<wlan_group_id>/<ssid_id>` |
 
 ## Data sources
 
 `omada_network`, `omada_port_profile`, `omada_ip_group`, `omada_wlan_group`, `omada_rate_limit_profile` and
-`omada_radius_profile` each take a `name` and return its `id`, so ids are not copied by hand. Names must be unique.
+`omada_radius_profile` and `omada_certificate` each take a `name` and return its `id`, so ids are not copied by hand. Names must be unique.
 
 ```hcl
 data "omada_wlan_group" "default" {
@@ -92,9 +93,12 @@ resource "omada_ssid" "iot" {
 
 ## Things to know
 
-- **Secrets end up in the state.** SSID passphrases and RADIUS shared secrets are marked sensitive but stored in the
-  state file. Turn on state encryption (OpenTofu) and keep the state private.
+- **Secrets end up in the state.** SSID passphrases, RADIUS shared secrets and certificate private keys are marked
+  sensitive but stored in the state file. Turn on state encryption (OpenTofu) and keep the state private.
 - **A RADIUS shared secret is never read back.** A change made outside OpenTofu is not detected.
+- **A certificate and its private key are never read back.** A change made outside OpenTofu is not detected, and after
+  an import the next apply uploads the configured certificate again. A certificate that a RADIUS profile still uses
+  cannot be deleted, so the controller's error is shown.
 - **Firewall and switch ACL rules are evaluated in order.** A new rule goes to the end of the list. Chain rules with
   `depends_on` to get a fixed order.
 - **Settings the provider does not manage are left alone.** An update changes only the attributes the resource
@@ -102,7 +106,7 @@ resource "omada_ssid" "iot" {
 - **Time ranges are stored one entry per day.** Ranges the controller stores as every day, weekdays or weekend are read
   as the matching days. Times run from 00:00 to 23:59, so a range cannot end at 24:00.
 - **Not covered:** VPN, site settings, per-port and per-device settings, WAN settings, 6 GHz and WPA3 SSIDs,
-  PPSK, RadSec and accounting on RADIUS profiles, MAC and domain groups.
+  PPSK, accounting on RADIUS profiles, MAC and domain groups.
 
 ## Development
 

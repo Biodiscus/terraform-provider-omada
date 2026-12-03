@@ -29,6 +29,10 @@ func (fakeNameLookup) FindRadiusProfileID(context.Context, string) (string, erro
 	return "radius-id", nil
 }
 
+func (fakeNameLookup) FindCertificateID(context.Context, string) (string, error) {
+	return "certificate-id", nil
+}
+
 func TestEachDataSourceLooksUpItsOwnKindOfObject(t *testing.T) {
 	cases := map[string]struct {
 		newDataSource func() datasource.DataSource
@@ -40,6 +44,7 @@ func TestEachDataSourceLooksUpItsOwnKindOfObject(t *testing.T) {
 		"WLAN group":         {NewWLANGroupDataSource, "wlan-group-id"},
 		"rate limit profile": {NewRateLimitProfileDataSource, "rate-limit-id"},
 		"RADIUS profile":     {NewRadiusProfileDataSource, "radius-id"},
+		"certificate":        {NewCertificateDataSource, "certificate-id"},
 	}
 	for kind, testCase := range cases {
 		dataSource := testCase.newDataSource().(*nameLookupDataSource)

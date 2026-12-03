@@ -115,6 +115,7 @@ func (p *omadaProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewRadiusProfileResource,
 		NewSSIDResource,
 		NewTimeRangeResource,
+		NewCertificateResource,
 	}
 }
 
@@ -126,6 +127,7 @@ func (p *omadaProvider) DataSources(_ context.Context) []func() datasource.DataS
 		NewWLANGroupDataSource,
 		NewRateLimitProfileDataSource,
 		NewRadiusProfileDataSource,
+		NewCertificateDataSource,
 	}
 }
 
